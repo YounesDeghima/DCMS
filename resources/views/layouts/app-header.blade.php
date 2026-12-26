@@ -72,7 +72,7 @@
 
                 <x-header.notification-dropdown />
             </div>
-            <x-header.user-dropdown />
+            <x-header.user-dropdown :user="auth()->user()"/>
         </div>
     </div>
 </header>

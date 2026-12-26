@@ -1,23 +1,28 @@
 @use('Illuminate\Support\Js')
 @php
-    $data = include resource_path('views/components/main/profile/personal-information/data.php');
+    $user = auth()->user();
+
+
+    $profile = [
+        'firstName'   => $user->first_name,
+        'lastName'    => $user->last_name,
+
+        'email'       => $user->email,
+        'phone'       => $user->phone_number,
+        'role'        => ucfirst($user->role),
+        'location'    => '',
+        'bio'         => '',
+        'avatarUrl'   => $user->avatar_url,
+
+        'socialLinks' => ['facebook' => '', 'x' => '', 'linkedin' => '', 'instagram' => ''],
+    ];
+
 @endphp
 
 <x-ui.card
     x-data="{
-        profileData: {{ Js::from($data['defaultPersonalInfo']) }},
-        get initialLetter() {
-            return this.profileData.firstName && this.profileData.firstName.trim() ? this.profileData.firstName.trim()[0].toUpperCase() : 'M';
-        },
-        get socialList() {
-            const s = this.profileData.socialLinks;
-            return [
-                { name: 'Facebook', href: s.facebook || '#', hasLink: true, icon: 'facebook' },
-                { name: 'X', href: s.x || '#', hasLink: true, icon: 'twitter-x' },
-                { name: 'LinkedIn', href: s.linkedin || '#', hasLink: true, icon: 'linkedin' },
-                { name: 'Instagram', href: s.instagram || '#', hasLink: true, icon: 'instagram' },
-            ];
-        },
+        profileData: {{ Js::from($profile) }},
+
     }"
     {{ $attributes->merge(['class' => 'relative overflow-hidden border border-gray-200 p-5 sm:p-6 lg:p-7 dark:border-gray-700']) }}
 >
@@ -37,10 +42,8 @@
         <!-- Profile Pic & Basic Meta -->
         <div class="mt-2 flex items-center gap-4 sm:gap-6">
             <x-ui.avatar class="size-16 shrink-0 sm:size-20">
-                <x-ui.avatar.image x-bind:src="profileData.avatarUrl || '/assets/images/user/owner.png'" x-bind:alt="profileData.fullName || 'User profile'" />
-                <x-ui.avatar.fallback class="bg-brand-400 text-xl font-medium text-white sm:text-2xl dark:bg-brand-400 dark:text-white">
-                    <span x-text="initialLetter"></span>
-                </x-ui.avatar.fallback>
+                <x-ui.avatar.image x-bind:src="profileData.avatarUrl" x-bind:alt="profileData.fullName || 'User profile'" />
+
             </x-ui.avatar>
 
             <div class="flex flex-col gap-1">
@@ -48,8 +51,7 @@
 
                 <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500 sm:text-sm dark:text-gray-400">
                     <span x-text="profileData.role"></span>
-                    <span class="inline-block h-3.5 w-px bg-gray-300 dark:bg-gray-700"></span>
-                    <span x-text="profileData.location"></span>
+
                 </div>
             </div>
         </div>
@@ -66,13 +68,7 @@
                 <x-main.profile.personal-information.info-field label="Phone" value="profileData.phone" />
             </div>
 
-            <div class="flex flex-col gap-6">
-                <x-main.profile.personal-information.info-field label="Bio" value="profileData.bio" />
-            </div>
 
-            <div class="flex flex-col gap-6">
-                <x-main.profile.personal-information.social-links />
-            </div>
         </div>
 
         <!-- Edit Personal Information Dialog -->

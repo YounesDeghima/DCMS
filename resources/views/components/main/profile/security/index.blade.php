@@ -26,13 +26,6 @@
             </x-slot:action>
         </x-main.profile.security.security-item>
 
-        <x-main.profile.security.security-item
-            title="Two-factor authentication (2FA)"
-            description="Keep your account secure by enabling 2FA"
-        >
-            <x-slot:action>
-                <x-ui.switch size="sm" model="twoFactorEnabled" aria-label="Toggle two-factor authentication" />
-            </x-slot:action>
-        </x-main.profile.security.security-item>
+
     </div>
 </x-ui.card>

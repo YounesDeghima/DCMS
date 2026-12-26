@@ -20,7 +20,8 @@ class AdminSeeder extends Seeder
         // Reuses the account if it exists, so running twice makes no duplicate
         $admin = User::firstOrNew(['email' => $email]);
 
-        $admin->name = 'Admin';
+        $admin->first_name = 'Admin';
+        $admin->last_name = 'Admin';
         $admin->phone_number = '0555000000';
         $admin->password = $password; // hashed by the cast in the User model
         $admin->role = 'admin';       // set directly: role is not fillable

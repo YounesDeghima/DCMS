@@ -24,6 +24,9 @@
                                 </div>
 
                             </div>
+                            @if (session('status'))
+                                <p class="mb-4 text-sm text-yellow-600">{{ session('status') }}</p>
+                            @endif
                             <form method="POST" action="{{route('verify_signin')}}">
                                 @csrf
                                 <div class="space-y-5">

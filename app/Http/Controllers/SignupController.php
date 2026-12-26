@@ -19,7 +19,8 @@ class SignupController extends Controller
         ]);
 
         $data = $request->validate([
-            'name'         => 'required|string|max:255',
+            'first_name'    => 'required|string|max:255',
+            'last_name'    => 'required|string|max:255',
             'phone_number' => ['required', 'regex:/^0?[5-7][0-9]{8}$/'],
             'email'        => 'required|email|max:255|unique:users,email',
             'password'     => 'required|min:8',

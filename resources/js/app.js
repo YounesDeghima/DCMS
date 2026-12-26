@@ -1,10 +1,11 @@
 import { createPopper } from "@popperjs/core";
-import Alpine from "alpinejs";
+
 import flatpickr from "flatpickr";
 import "flatpickr/dist/flatpickr.min.css";
 import "./bootstrap";
 import initCharts from "./components/chart";
 import registerUi from "./ui";
+import { Livewire, Alpine } from '../../vendor/livewire/livewire/dist/livewire.esm';
 
 window.Alpine = Alpine;
 window.createPopper = createPopper;
@@ -77,7 +78,7 @@ Alpine.store("direction", {
 });
 
 
-Alpine.start();
+
 
 
 // Initialize components on DOM ready
@@ -117,3 +118,4 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 });
+Livewire.start();

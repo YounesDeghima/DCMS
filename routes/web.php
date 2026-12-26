@@ -1,6 +1,10 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LogoutController;
+use App\Http\Controllers\PasswordController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SigninController;
 use App\Http\Controllers\SignupController;
 use Illuminate\Support\Facades\Route;
@@ -10,16 +14,23 @@ Route::get('/', function () {
     return redirect()->route('signin');
 })->name('auth');
 //sign in controller
-Route::post('/signin',[SigninController::class,'index'])->name('verify_signin');
+Route::middleware('guest')->group(function () {
+    Route::get('/signin', function () {
+        return view('pages.auth.signin', ['title' => 'Sign In']);
+    })->name('signin');
+
+    Route::get('/signup', function () {
+        return view('pages.auth.signup', ['title' => 'Sign Up']);
+    })->name('signup');
+
+    Route::post('/signin', [SigninController::class, 'index'])->name('verify_signin');
+    Route::post('/signup', [SignupController::class, 'index'])->name('verify_signup');
+});
 
 //after signin but before actual viewing of the page
 Route::get('/dashboard', [DashboardController::class, 'index'])
-    ->middleware(['auth', 'role:admin,dentist,receptionist,assistant'])
+    ->middleware(['auth', 'role:admin,dentist,receptionist,assistant','cache.headers:no_store;private'])
     ->name('dashboard');
-
-//signup
-Route::post('/signup',[SignupController::class,'index'])->name('verify_signup');
-
 //pending
 Route::get('/pending', function () {
     $user = auth()->user();
@@ -34,6 +45,32 @@ Route::get('/pending', function () {
 Route::get('/ecommerce', function () {
     return view('pages.dashboard.ecommerce', ['title' => 'E-commerce Dashboard']);
 })->name('ecommerce');
+
+//updating the profile
+Route::post('/profile',[ProfileController::class, 'update'])
+    ->middleware('auth')
+    ->name('profile.update');
+//deleting the account
+
+
+
+//changing password
+
+
+
+
+
+Route::middleware('auth')->group(function () {
+    Route::post('/logout',LogoutController::class)->name('logout');
+    Route::put('/password', PasswordController::class)->name('password.change');
+    Route::post('/account', [AccountController::class, 'delete'])->name('account.delete');
+});
+
+
+
+
+
+
 
 // calendar pages
 Route::get('/calendar', function () {
@@ -75,17 +112,9 @@ Route::get('/bar-chart', function () {
 })->name('bar-chart');
 
 // authentication pages
-Route::get('/signin', function () {
-    return view('pages.auth.signin', ['title' => 'Sign In']);
-})->name('signin');
 
-Route::get('/signup', function () {
-    return view('pages.auth.signup', ['title' => 'Sign Up']);
-})->name('signup');
 
-Route::post('/logout', function () {
-    return redirect()->route('signin');
-})->name('logout');
+
 
 // ui elements pages
 Route::get('/alerts', function () {

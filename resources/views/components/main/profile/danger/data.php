@@ -3,13 +3,16 @@
 return [
     'defaultDangerActions' => [
         [
-            'id' => 'logout-all',
-            'title' => 'Logout all devices',
-            'description' => 'Sign out from every active session.',
+            'id' => 'logout',
+            'title' => 'Logout',
+            'description' => 'Sign out',
             'buttonText' => 'Logout',
             'variant' => 'outline',
             'icon' => 'log-out',
             'iconClass' => 'size-5 rtl:rotate-180',
+            'route' => 'logout',
+            'method' => 'POST',
+            'for'=>'logout',
         ],
         [
             'id' => 'delete-account',
@@ -19,6 +22,9 @@ return [
             'variant' => 'danger-outline',
             'icon' => 'trash-bin',
             'iconClass' => 'size-5',
+            'route' => 'account.delete',
+            'method'=>'POST',
+            'for'=>'delete_account',
         ],
     ],
 ];

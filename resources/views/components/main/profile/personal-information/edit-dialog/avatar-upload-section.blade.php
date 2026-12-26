@@ -1,10 +1,10 @@
-<div class="space-y-4">
+<div class="space-y-4" x-data="{ preview: null }">
     <h3 class="text-base font-medium text-gray-800 dark:text-white/90">Change Profile Picture</h3>
 
     <div class="flex items-center gap-4 sm:gap-6">
         <div class="relative">
             <x-ui.avatar class="size-20 shrink-0 sm:size-24">
-                <x-ui.avatar.image x-bind:src="previewAvatarUrl" x-bind:alt="profileData.fullName || 'Profile avatar'" />
+                <x-ui.avatar.image x-bind:src="preview || profileData.avatarUrl"  x-bind:alt="profileData.fullName || 'Profile avatar'" />
                 <x-ui.avatar.fallback class="bg-cyan-500 text-2xl font-medium text-white dark:bg-cyan-500 dark:text-white">
                     <span x-text="initialLetter"></span>
                 </x-ui.avatar.fallback>
@@ -22,11 +22,12 @@
 
             <input
                 id="avatar-file-input"
+                name="avatar_path"
                 x-ref="avatarInput"
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
                 class="hidden"
-                @change="const file = $event.target.files && $event.target.files[0]; if (file) avatarFileUrl = URL.createObjectURL(file)"
+                @change="if ($event.target.files[0]) preview = URL.createObjectURL($event.target.files[0])"
             />
         </div>
 

@@ -2,6 +2,8 @@
 <html lang="en" dir="ltr" class="h-full bg-gray-50 dark:bg-gray-900">
 
 <head>
+    @livewireStyles
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
     <script>
         (function () {
             if (localStorage.getItem('dir') === 'rtl') document.documentElement.setAttribute('dir', 'rtl');
@@ -97,7 +99,7 @@
                 toggleExpanded() {
                     this.isExpanded = !this.isExpanded;
                     this.isMobileOpen = false;
-                    
+
                     if (window.innerWidth >= 1280) {
                         localStorage.setItem('sidebarExpanded', this.isExpanded);
                     }

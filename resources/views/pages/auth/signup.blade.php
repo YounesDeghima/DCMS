@@ -24,16 +24,29 @@
                                 <span class="bg-white p-2 text-gray-400 sm:px-5 sm:py-2 dark:bg-gray-900">Or</span>
                             </div>
                         </div>
+                    @if (session('status'))
+                        <p class="mb-4 text-sm text-yellow-600">{{ session('status') }}</p>
+                    @endif
                         <form method="POST" action="{{route('verify_signup')}}">
                             @csrf
                             <div class="space-y-5">
                                 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
                                     <!-- First Name -->
                                     <x-ui.field>
-                                        <x-ui.field.label for="name">Name</x-ui.field.label>
+                                        <x-ui.field.label for="name">First Name</x-ui.field.label>
 
                                         <x-ui.input-group>
-                                            <x-ui.input-group.input id="name" name="name"
+                                            <x-ui.input-group.input id="name" name="first_name"
+                                                                    value="{{ old('name') }}" placeholder="Your full name" required />
+                                        </x-ui.input-group>
+
+                                        @error('name') <p class="text-sm text-red-500">{{ $message }}</p> @enderror
+                                    </x-ui.field>
+                                    <x-ui.field>
+                                        <x-ui.field.label for="name">Last Name</x-ui.field.label>
+
+                                        <x-ui.input-group>
+                                            <x-ui.input-group.input id="name" name="last_name"
                                                                     value="{{ old('name') }}" placeholder="Your full name" required />
                                         </x-ui.input-group>
 

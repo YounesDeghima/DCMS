@@ -14,6 +14,7 @@
     @include('layouts.head-meta')
 
     <!-- Scripts -->
+    @livewireStyles
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <!-- Theme Store -->
@@ -97,7 +98,7 @@
                 toggleExpanded() {
                     this.isExpanded = !this.isExpanded;
                     this.isMobileOpen = false;
-                    
+
                     if (window.innerWidth >= 1280) {
                         localStorage.setItem('sidebarExpanded', this.isExpanded);
                     }
@@ -155,7 +156,7 @@
         </div>
 
     </div>
-
+    @livewireScriptConfig
 </body>
 
 @stack('scripts')

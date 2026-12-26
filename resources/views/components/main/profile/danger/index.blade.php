@@ -19,6 +19,9 @@
                 :icon-class="$item['iconClass']"
                 :variant="$item['variant']"
                 :has-divider="$index < count($items) - 1"
+                :route="$item['route']"
+                :method="$item['method']"
+                :for="$item['for']"
             />
         @endforeach
     </div>
