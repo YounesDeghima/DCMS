@@ -18,6 +18,7 @@ return new class extends Migration
             $table->enum('change',['+','-'])->default('+');
             $table->integer('quantity');
             $table->string('reason');
+            $table->timestamp('changed_at')->useCurrent();
         });
     }
 
