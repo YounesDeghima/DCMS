@@ -10,6 +10,8 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\Event;
 
 
 class AppServiceProvider extends ServiceProvider
@@ -31,6 +33,10 @@ class AppServiceProvider extends ServiceProvider
         if (config('app.env') === 'production') {
             URL::forceScheme('https');
         }
+
+
+// inside boot()
+        Event::listen(Login::class, fn (Login $event) => $event->user->ensurePatientRecord());
 
         // Blade Component Aliases for main feature modules
         Blade::anonymousComponentPath(resource_path('views/components/main/dashboard'), 'dashboard');
@@ -64,4 +70,5 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('view-stock', fn (User $user) =>
         in_array($user->role, ['admin', 'assistant']));
     }
+
 }

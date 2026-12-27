@@ -6,7 +6,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 new class extends Component {
-    public const ROLES = ['admin', 'dentist', 'receptionist', 'guest'];
+    public const ROLES = ['admin', 'dentist', 'receptionist', 'guest','patient'];
 
     // Runs on every request, including Livewire updates
     public function boot(): void

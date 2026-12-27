@@ -30,6 +30,7 @@ class BookingController extends Controller
             'first_name' => 'required|string|max:100',
             'last_name' => 'required|string|max:100',
             'phone_number' => ['required', 'regex:/^(\+213|0)\d{8,9}$/'],
+            'email' => ['required', 'email', 'max:255'],
             'service_id' => ['required', Rule::exists('services', 'id')->where('is_active', true)],
             'requested_dentist_id' => 'nullable|exists:dentists,id',
             'preferred_date' => ['required', 'date', 'after:today', 'before_or_equal:'.today()->addDays(config('clinic.booking_days_ahead'))->toDateString()],

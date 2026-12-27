@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Route;
 // dashboard pages
 // public home page
 Route::get('/', HomeController::class)->name('home');
-Route::post('/book', [BookingController::class, 'store'])->middleware('throttle:5,1,book')->name('book');
+
 Route::get('/slots', \App\Http\Controllers\Clinic\SlotController::class)->middleware('throttle:slots')->name('slots');
 require __DIR__.'/clinic.php';
 //sign in controller

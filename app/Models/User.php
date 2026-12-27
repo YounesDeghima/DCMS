@@ -73,4 +73,39 @@ class User extends Authenticatable
             ? asset('storage/'.$this->avatar_path)
             : asset('assets/images/user/img.png'));
     }
+    protected static function booted(): void
+    {
+        static::saved(function (User $user) {
+            if ($user->wasRecentlyCreated || $user->wasChanged('role')) {
+                $user->ensurePatientRecord();
+            }
+        });
+    }
+
+    public function ensurePatientRecord(): void
+    {
+
+        if ($this->role !== 'patient' || Patient::where('user_id', $this->id)->exists()) {
+            return;
+        }
+
+        // Only a verified email may claim an existing record
+        $existing = $this->email_verified_at
+            ? Patient::where('email', $this->email)->whereNull('user_id')->first()
+            : null;
+
+        if ($existing) {
+            $existing->update(['user_id' => $this->id]);
+
+            return;
+        }
+
+        Patient::create([
+            'user_id' => $this->id,
+            'first_name' => $this->first_name,
+            'last_name' => $this->last_name,
+            'email' => $this->email,
+            'phone_number' => $this->phone_number ?? '',
+        ]);
+    }
 }

@@ -1,0 +1,195 @@
+<?php
+
+use App\Models\Appointment;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+
+new class extends Component {
+    #[Locked]
+    public string $title = 'Schedule';
+
+    #[Url]
+    public string $date = '';
+
+    #[Url]
+    public string $view = '';
+
+    public function boot(): void
+    {
+        abort_unless(in_array(Auth::user()?->role, ['admin', 'dentist', 'receptionist', 'assistant'], true), 403);
+    }
+
+    public function mount(): void
+    {
+        $this->date = $this->day->toDateString();
+    }
+
+    public function updatedDate(): void
+    {
+        $this->view = '';
+        unset($this->day, $this->appointments);
+    }
+
+    public function toggleView(): void
+    {
+        $this->view = $this->view === 'upcoming' ? '' : 'upcoming';
+        $this->date = today()->toDateString();
+        unset($this->day, $this->appointments);
+    }
+
+    #[Computed]
+    public function day(): Carbon
+    {
+        return rescue(fn () => Carbon::parse($this->date ?: today()), today(), false);
+    }
+
+    // Copy the filters from your current controller here
+    #[Computed]
+    public function appointments()
+    {
+        return Appointment::with(['patient', 'service', 'dentist'])
+            ->when(Auth::user()->role === 'dentist', fn ($q) => $q->where('dentist_id', Auth::id()))
+            ->when(
+                $this->view === 'upcoming',
+                fn ($q) => $q->where('starts_at', '>=', now()),
+                fn ($q) => $q->whereDate('starts_at', $this->day),
+            )
+            ->orderBy('starts_at')
+            ->get();
+    }
+    public function setStatus(int $id, string $status): void
+    {
+        abort_unless(in_array($status, ['checked_in', 'no_show', 'cancelled', 'completed'], true), 422);
+
+        $role = Auth::user()->role;
+        // Dentists can only complete appointments
+        abort_if($role === 'dentist' && $status !== 'completed', 403);
+
+        $appointment = Appointment::query()
+            ->when($role === 'dentist', fn ($q) => $q->where('dentist_id', Auth::id()))
+            ->whereIn('status', ['confirmed', 'checked_in', 'pending'])
+            ->findOrFail($id);
+
+        $appointment->update(['status' => $status]);
+        unset($this->appointments);
+    }
+    public string $time = '';
+    public string $patient = '';
+    public string $service = '';
+    public string $dentist = '';
+    public string $status = '';
+
+    #[Computed]
+    public function filtered()
+    {
+        $search = mb_strtolower(trim($this->patient));
+
+        return $this->appointments->filter(fn ($a) =>
+            ($this->time === '' || ($a->starts_at->hour < 12 ? 'morning' : 'afternoon') === $this->time)
+            && ($search === '' || str_contains(mb_strtolower($a->patient->full_name), $search))
+            && ($this->service === '' || $a->service_id == $this->service)
+            && ($this->dentist === '' || $a->dentist_id == $this->dentist)
+            && ($this->status === '' || $a->status === $this->status)
+        );
+    }
+
+    public function clearFilters(): void
+    {
+        $this->reset('time', 'patient', 'service', 'dentist', 'status');
+    }
+};
+?>
+
+@php
+    $upcoming = $view === 'upcoming';
+    $front = auth()->user()->role !== 'dentist';
+@endphp
+
+<div>
+    <x-ui.card>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <x-ui.card.title class="mb-0">{{ $title }} · {{ $upcoming ? 'Upcoming' : $this->day->format('D d M Y') }}</x-ui.card.title>
+            <div class="flex items-center gap-2">
+                <x-ui.input type="date" wire:model.live="date" aria-label="Day" />
+                <button type="button" class="text-sm text-brand-500" wire:click="toggleView">{{ $upcoming ? 'Today' : 'All upcoming' }}</button>
+            </div>
+        </div>
+        @php($select = 'h-11 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90')
+
+        <div class="my-4 flex flex-wrap gap-3">
+            <select wire:model.live="time" aria-label="Time" class="{{ $select }}">
+                <option value="">Any time</option>
+                <option value="morning">Morning</option>
+                <option value="afternoon">Afternoon</option>
+            </select>
+
+            <input type="search" wire:model.live.debounce.300ms="patient" placeholder="Search patient" aria-label="Patient" class="{{ $select }}">
+
+            <select wire:model.live="service" aria-label="For" class="{{ $select }}">
+                <option value="">All services</option>
+                @foreach ($this->appointments->pluck('service')->unique('id')->sortBy('name') as $option)
+                    <option value="{{ $option->id }}">{{ $option->name }}</option>
+                @endforeach
+            </select>
+
+            <select wire:model.live="dentist" aria-label="Dentist" class="{{ $select }}">
+                <option value="">All dentists</option>
+                @foreach ($this->appointments->pluck('dentist')->unique('id')->sortBy('name') as $option)
+                    <option value="{{ $option->id }}">{{ $option->name }}</option>
+                @endforeach
+            </select>
+
+            <select wire:model.live="status" aria-label="Status" class="{{ $select }}">
+                <option value="">All statuses</option>
+                @foreach (['pending', 'confirmed', 'checked_in', 'completed', 'no_show', 'cancelled'] as $option)
+                    <option value="{{ $option }}">{{ ucfirst(str_replace('_', ' ', $option)) }}</option>
+                @endforeach
+            </select>
+
+            <x-ui.button type="button" variant="outline" wire:click="clearFilters">Clear</x-ui.button>
+        </div>
+        <x-ui.table>
+            <x-slot:head><th>Time</th><th>Patient</th><th>For</th><th>Dentist</th><th>Status</th><th>Actions</th></x-slot:head>
+            @forelse ($this->filtered as $appointment)
+                <tr wire:key="appointment-{{ $appointment->id }}-{{ $appointment->status }}-{{ $appointment->starts_at->timestamp }}">
+                    <td dir="ltr">@if ($upcoming){{ $appointment->starts_at->format('D d M') }} · @endif{{ $appointment->starts_at->format('H:i') }}–{{ $appointment->ends_at->format('H:i') }}</td>
+                    <td><a class="font-medium text-brand-500" href="{{ route('patients.show', $appointment->patient) }}">{{ $appointment->patient->full_name }}</a></td>
+                    <td>{{ $appointment->service->name }}</td>
+                    <td>{{ $appointment->dentist->name }}</td>
+                    <td><x-clinic.status :status="$appointment->status" /></td>
+                    <td>
+                        @if (in_array($appointment->status, ['confirmed', 'checked_in', 'pending']))
+                            <div class="flex flex-wrap gap-2">
+                                <div class="flex gap-2">
+                                    @if ($front && $appointment->status !== 'checked_in')
+                                        <x-ui.button type="button" wire:click="setStatus({{ $appointment->id }}, 'checked_in')" size="xs">Check in</x-ui.button>
+                                        <x-ui.button type="button" wire:click="setStatus({{ $appointment->id }}, 'no_show')" size="xs" variant="outline">No show</x-ui.button>
+                                        <x-ui.button type="button" wire:click="setStatus({{ $appointment->id }}, 'cancelled')" wire:confirm="Cancel this appointment?" size="xs" variant="outline">Cancel</x-ui.button>
+                                    @endif
+                                    <x-ui.button type="button" wire:click="setStatus({{ $appointment->id }}, 'completed')" size="xs" variant="outline">Complete</x-ui.button>
+                                </div>
+                                @if ($front)
+                                    <details wire:ignore>
+                                        <summary class="cursor-pointer text-brand-500">Reschedule</summary>
+                                        <form method="POST" action="{{ route('appointments.update', $appointment) }}" class="mt-2 flex w-80 max-w-full flex-col gap-2">
+                                            @csrf @method('PATCH')
+                                            <input type="hidden" name="dentist_id" value="{{ $appointment->dentist_id }}">
+                                            <x-clinic.slot-picker dentist-field="dentist_id" :service-id="$appointment->service_id" :ignore="$appointment->id" name="starts_at" />
+                                            <x-ui.button type="submit" size="sm">Save</x-ui.button>
+                                        </form>
+                                    </details>
+                                @endif
+                            </div>
+                        @endif
+                    </td>
+                </tr>
+            @empty
+                <tr><td colspan="6">No appointments match.</td></tr>
+            @endforelse
+        </x-ui.table>
+    </x-ui.card>
+</div>
