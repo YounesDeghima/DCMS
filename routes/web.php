@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Clinic\BookingController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LogoutController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProfileController;
@@ -10,9 +12,11 @@ use App\Http\Controllers\SignupController;
 use Illuminate\Support\Facades\Route;
 
 // dashboard pages
-Route::get('/', function () {
-    return redirect()->route('signin');
-})->name('auth');
+// public home page
+Route::get('/', HomeController::class)->name('home');
+Route::post('/book', [BookingController::class, 'store'])->middleware('throttle:5,1,book')->name('book');
+Route::get('/slots', \App\Http\Controllers\Clinic\SlotController::class)->middleware('throttle:slots')->name('slots');
+require __DIR__.'/clinic.php';
 //sign in controller
 Route::middleware('guest')->group(function () {
     Route::get('/signin', function () {
@@ -63,10 +67,6 @@ Route::middleware('auth')->group(function () {
     Route::put('/password', PasswordController::class)->name('password.change');
     Route::post('/account', [AccountController::class, 'delete'])->name('account.delete');
 
-    // calendar pages
-    Route::get('/calendar', function () {
-        return view('pages.calendar', ['title' => 'Calendar']);
-    })->name('calendar');
 
 // profile pages
     Route::get('/profile', function () {

@@ -59,4 +59,9 @@ class Appointment extends Model
     {
         return $this->hasMany(Prescription::class);
     }
+
+    public function linkedTreatments(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Treatment::class);
+    }
 }

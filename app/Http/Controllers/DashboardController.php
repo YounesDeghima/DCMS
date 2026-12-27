@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Appointment;
-use App\Models\InventoryItem;
+use App\Models\BookingRequest;
 use App\Models\Invoice;
 use App\Models\Patient;
+use App\Models\Payment;
+use App\Models\Treatment;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -15,22 +17,44 @@ class DashboardController extends Controller
      */
     public function index()
     {
-        $patientCount = Patient::count();
+        $user = auth()->user();
+        $role = $user->role;
 
-        $appointments = Appointment::with(['patient', 'dentist.user'])
+        $today = Appointment::with(['patient', 'dentist.user', 'service'])
             ->whereDate('starts_at', today())
-            ->orderBy('starts_at')
-            ->get();
+            ->whereNotIn('status', ['cancelled', 'no_show'])
+            ->when($role === 'dentist', fn ($q) => $q->where('dentist_id', $user->dentist?->id))
+            ->orderBy('starts_at')->get();
 
-        $unpaidInvoices = Invoice::with('patient')
-            ->where('status', 'unpaid')
-            ->latest('issued_at')
-            ->take(5)
-            ->get();
+        $data = ['title' => 'Dashboard', 'role' => $role, 'today' => $today];
 
-        $items = InventoryItem::with('stockMovements')->get();
+        // Each role only loads what it is allowed to see
+        if ($role === 'dentist') {
+            $data['next'] = $today->first(fn ($a) => in_array($a->status, ['confirmed', 'checked_in']) && $a->ends_at->isFuture());
+            $data['openTreatments'] = Treatment::with(['patient', 'service'])
+                ->where('dentist_id', $user->dentist?->id)->where('status', 'in_progress')->get();
+        }
 
-        return view('pages.employees.dashboard', compact('patientCount', 'appointments', 'unpaidInvoices', 'items'));
+        if (in_array($role, ['admin', 'receptionist'])) {
+            $unpaid = Invoice::with(['patient', 'payments'])->whereIn('status', ['unpaid', 'partial'])->orderBy('issued_at')->get();
+            $data += [
+                'pendingCount' => BookingRequest::where('status', 'pending')->count(),
+                'unpaid' => $unpaid,
+                'owed' => $unpaid->sum->balance,
+            ];
+        }
+
+        if ($role === 'receptionist') {
+            $data['unbilledCount'] = Treatment::whereNull('invoice_id')->count();
+            $data['receivedToday'] = Payment::whereDate('paid_at', today())->sum('amount');
+        }
+
+        if ($role === 'admin') {
+            $data['patientCount'] = Patient::count();
+            $data['monthIncome'] = Payment::whereBetween('paid_at', [now()->startOfMonth(), now()->endOfMonth()])->sum('amount');
+        }
+
+        return view('pages.employees.dashboard', $data);
     }
 
     /**

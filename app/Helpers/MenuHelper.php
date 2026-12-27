@@ -6,7 +6,19 @@ class MenuHelper
 {
     public static function getMainNavItems()
     {
+        $role = auth()->user()?->role;
+        $clinic = [['name' => $role === 'dentist' ? 'My day' : 'Schedule', 'icon' => 'task', 'path' => '/schedule']];
+
+        if (in_array($role, ['admin', 'receptionist'])) {
+            $clinic[] = ['name' => 'Booking requests', 'icon' => 'email', 'path' => '/requests'];
+        }
+
+        if ($role === 'admin') {
+            $clinic[] = ['name' => 'Dentists', 'icon' => 'user-profile', 'path' => '/dentists'];
+        }
+
         return [
+            ...$clinic,
             [
                 'icon' => 'dashboard',
                 'name' => 'Dashboard',
@@ -109,8 +121,38 @@ class MenuHelper
         ];
     }
 
+    private static function getRoleItems(?string $role): array
+    {
+        $link = fn (string $name, string $icon, string $path) => compact('name', 'icon', 'path');
+        $dashboard = $link('Dashboard', 'dashboard', '/dashboard');
+        $patients = $link('Patients', 'user-profile', '/patients');
+
+        $items = match ($role) {
+            'receptionist' => [
+                $dashboard,
+                $link('Schedule', 'task', '/schedule'),
+                $link('Booking requests', 'email', '/requests'),
+                $patients,
+                $link('Billing', 'forms', '/billing'),
+            ],
+            'dentist' => [$dashboard, $link('My day', 'task', '/schedule'), $link('My hours', 'calendar', '/my-hours'), $patients],
+            'patient' => [$link('My visits', 'calendar', '/my-visits')],
+            default => [],
+        };
+
+        return [...$items, $link('Profile', 'authentication', '/profile')];
+    }
+
     public static function getMenuGroups()
     {
+        $role = auth()->user()?->role;
+
+        // Admin sees the full menu below. Every other role gets only its own list,
+        // and a role that is not listed gets Profile only.
+        if ($role !== 'admin') {
+            return [['title' => 'Menu', 'items' => self::getRoleItems($role)]];
+        }
+
         return [
             [
                 'title' => 'Menu',
