@@ -1,6 +1,10 @@
 <?php
 
 return [
+    '/' => [
+        'title' => 'Dental Clinic | Welcome',
+        'description' => 'Our dental services, dentists and opening hours.',
+    ],
     '/alerts' => [
         'title' => 'Laravel Alerts | TailAdmin - Laravel Dashboard Template',
         'description' => 'This is Laravel Alerts page for TailAdmin - Laravel Tailwind CSS Admin Dashboard Template',

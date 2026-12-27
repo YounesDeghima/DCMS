@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LogoutController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProfileController;
@@ -10,9 +11,8 @@ use App\Http\Controllers\SignupController;
 use Illuminate\Support\Facades\Route;
 
 // dashboard pages
-Route::get('/', function () {
-    return redirect()->route('signin');
-})->name('auth');
+// public home page
+Route::get('/', HomeController::class)->name('home');
 //sign in controller
 Route::middleware('guest')->group(function () {
     Route::get('/signin', function () {
