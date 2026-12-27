@@ -6,7 +6,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 new class extends Component {
-    public const ROLES = ['admin', 'dentist', 'receptionist', 'assistant', 'guest'];
+    public const ROLES = ['admin', 'dentist', 'receptionist', 'guest'];
 
     // Runs on every request, including Livewire updates
     public function boot(): void
@@ -88,16 +88,24 @@ new class extends Component {
                     <td class="px-4 py-3 font-medium text-gray-800 dark:text-white/90">{{ $user->first_name }}</td>
                     <td class="px-4 py-3 text-gray-500 dark:text-gray-400">{{ $user->email }}</td>
                     <td class="px-4 py-3">
-                        <select wire:change="updateRole({{ $user->id }}, $event.target.value)"
-                                wire:loading.attr="disabled"
-                                @disabled($user->id === auth()->id())
-                                @disabled($user->id === 1)
-                                aria-label="Role for {{ $user->last_name }}"
-                                class="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-gray-800 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
-                            @foreach ($this::ROLES as $option)
-                                <option value="{{ $option }}" @selected($current === $option)>{{ ucfirst($option) }}</option>
-                            @endforeach
-                        </select>
+                        @if ($user->id === auth()->id() || $user->id === 1)
+                            <span class="inline-block w-36 px-3 py-1.5 text-gray-500 dark:text-gray-400">{{ ucfirst($current) }}</span>
+                        @else
+                            <div class="relative w-36">
+                                <select wire:change="updateRole({{ $user->id }}, $event.target.value)"
+                                        wire:loading.attr="disabled"
+                                        aria-label="Role for {{ $user->last_name }}"
+                                        class="w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-white bg-none py-1.5 ps-3 pe-9 text-sm text-gray-800 shadow-sm transition hover:border-gray-300 focus:border-brand-500 focus:ring-3 focus:ring-brand-500/20 focus:outline-none disabled:cursor-wait disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:hover:border-gray-600">
+                                    @foreach ($this::ROLES as $option)
+                                        <option value="{{ $option }}" @selected($current === $option)>{{ ucfirst($option) }}</option>
+                                    @endforeach
+                                </select>
+                                <svg class="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-gray-400"
+                                     viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                                    <path d="M5 7.5l5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                            </div>
+                        @endif
                     </td>
                 </tr>
             @endforeach

@@ -50,11 +50,9 @@ Route::get('/ecommerce', function () {
 Route::post('/profile',[ProfileController::class, 'update'])
     ->middleware('auth')
     ->name('profile.update');
-//deleting the account
 
 
 
-//changing password
 
 
 
@@ -86,6 +84,22 @@ Route::get('/patients', function () {
     return view('pages.employees.patients', ['title' => 'Patients']);
 })->middleware(['auth', 'role:admin,dentist,receptionist,assistant'])->name('patients');
 
+
+
+
+Route::get('/inventoryItems', function () {
+    return view('pages.employees.inventory-items', ['title' => 'Inventory']);
+})->middleware(['auth', 'role:admin,dentist,receptionist,assistant'])->name('inventoryItems');
+
+
+Route::get('/stock', function () {
+    return view('pages.employees.stock', ['title' => 'Stock']);
+})->middleware(['auth', 'role:admin,dentist,receptionist,assistant'])->name('stock');
+
+
+Route::get('/stockLog', function () {
+    return view('pages.employees.stock-log', ['title' => 'Stock log']);
+})->middleware(['auth', 'role:admin,receptionist'])->name('stock-log');
 
 
 // form pages

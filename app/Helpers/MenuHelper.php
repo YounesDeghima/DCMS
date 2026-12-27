@@ -37,7 +37,11 @@ class MenuHelper
             [
                 'name'=>'Inventory',
                 'icon'=>'ui-elements',
-                'path'=>'/inventory',
+                'subItems'=> [
+                    ['name'=>'Inventory Items','path'=>'/inventoryItems'],
+                    ['name'=>'Stock','path'=>'/stock'],
+                    ['name'=>'Stock Log','path'=>'/stockLog'],
+                ]
             ],
             [
                 'name'=>'Reports',
