@@ -103,44 +103,75 @@ new class extends Component {
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex flex-col gap-3 sm:flex-row">
             <input type="search" x-model="search" placeholder="Search name, phone or email" aria-label="Search patients" class="{{ $input }}">
-            <select x-model="gender" aria-label="Filter by gender" class="{{ $input }} sm:w-40">
+
+            <select x-model="gender" aria-label="Filter by gender"
+                    class="h-11 rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden sm:w-40 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
                 <option value="all">All genders</option>
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
             </select>
         </div>
+
         @if ($this->canEdit())
             <x-ui.button type="button" wire:click="create">Add patient</x-ui.button>
         @endif
     </div>
 
     @if ($showForm)
-        <div class="fixed inset-0 z-[999999] flex items-center justify-center bg-black/50 p-4"
+        <div class="fixed inset-0 z-[999999] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm dark:bg-black/75"
              wire:keydown.escape.window="$set('showForm', false)">
             <div role="dialog" aria-modal="true" aria-labelledby="patient-form-title"
                  x-trap.noscroll="true"
-                 class="max-h-full w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 dark:bg-gray-900">
+                 class="max-h-full w-full max-w-2xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-600 dark:bg-gray-800">
 
                 <h3 id="patient-form-title" class="mb-4 text-lg font-semibold text-gray-800 dark:text-white/90">
                     {{ $editingId ? 'Edit patient' : 'Add patient' }}
                 </h3>
 
-                <form wire:submit="save" class="grid gap-4 sm:grid-cols-2">
+                <form wire:submit="save" class="grid gap-5 sm:grid-cols-2">
+                    @php
+                        $placeholders = [
+                            'first_name' => 'Amina', 'last_name' => 'Benali', 'birth_date' => 'yyyy-mm-dd',
+                            'phone_number' => '0555123456', 'email' => 'info@gmail.com', 'address' => 'Street, city',
+                            'allergies' => 'e.g. Penicillin', 'medical_notes' => 'e.g. Diabetic',
+                        ];
+                    @endphp
+
                     @foreach ($fields as $name => [$label, $type])
-                        <label class="text-sm text-gray-600 dark:text-gray-400">{{ $label }}
-                            <input type="{{ $type }}" wire:model="form.{{ $name }}" class="{{ $input }} mt-1">
-                            @error("form.$name") <span class="text-red-500">{{ $message }}</span> @enderror
-                        </label>
+                        <x-ui.field class="gap-1.5">
+                            <x-ui.field.label for="{{ $name }}">{{ $label }}</x-ui.field.label>
+
+                            @if ($name === 'birth_date')
+                                <div class="relative" wire:ignore
+                                     x-init="window.flatpickr($el.querySelector('input'), { dateFormat: 'Y-m-d', maxDate: 'today', defaultDate: $wire.form.birth_date, static: true })">
+                                    <x-ui.input type="text" id="{{ $name }}" wire:model="form.birth_date" placeholder="{{ $placeholders[$name] }}" class="w-full pe-10" />
+                                    <span class="pointer-events-none absolute end-3.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">
+                        <x-svg.calendar class="size-5" />
+                    </span>
+                                </div>
+                            @else
+                                <x-ui.input type="{{ $type }}" id="{{ $name }}" wire:model="form.{{ $name }}" placeholder="{{ $placeholders[$name] }}" />
+                            @endif
+
+                            @error("form.$name") <p class="text-sm text-red-500">{{ $message }}</p> @enderror
+                        </x-ui.field>
                     @endforeach
 
-                    <label class="text-sm text-gray-600 dark:text-gray-400">Gender
-                        <select wire:model="form.gender" class="{{ $input }} mt-1">
-                            <option value="">Choose</option>
-                            <option value="Male">Male</option>
-                            <option value="Female">Female</option>
-                        </select>
-                        @error('form.gender') <span class="text-red-500">{{ $message }}</span> @enderror
-                    </label>
+                    <x-ui.field class="gap-1.5">
+                        <x-ui.field.label for="gender">Gender</x-ui.field.label>
+                        <div wire:ignore wire:key="gender-{{ $editingId ?? 'new' }}">
+                            <x-ui.select :default-value="$form['gender'] ?? ''" x-on:change="$wire.form.gender = $event.detail.value">
+                                <x-ui.select.trigger id="gender">
+                                    <x-ui.select.value placeholder="Select gender" />
+                                </x-ui.select.trigger>
+                                <x-ui.select.content class="z-[1000000]">
+                                    <x-ui.select.item value="Male">Male</x-ui.select.item>
+                                    <x-ui.select.item value="Female">Female</x-ui.select.item>
+                                </x-ui.select.content>
+                            </x-ui.select>
+                        </div>
+                        @error('form.gender') <p class="text-sm text-red-500">{{ $message }}</p> @enderror
+                    </x-ui.field>
 
                     <div class="flex justify-end gap-3 sm:col-span-2">
                         <x-ui.button type="button" variant="outline" wire:click="$set('showForm', false)">Cancel</x-ui.button>
