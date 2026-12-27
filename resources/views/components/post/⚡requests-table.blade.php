@@ -4,6 +4,7 @@ use App\Models\BookingRequest;
 use App\Models\Dentist;
 use App\Models\Patient;
 use App\Models\Service;
+use App\Models\User;
 use App\Services\Schedule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -41,7 +42,16 @@ new class extends Component {
         if (in_array($property, ['search', 'date', 'time', 'sort'], true)) {
             $this->resetPage();
         }
-        if (in_array($property, ['dentist_id', 'day'], true)) {
+        if ($property === 'day') {
+            $this->hour = '';
+            unset($this->freeTimes, $this->availableTimes);
+
+            if (! $this->isFree($this->dentist_id)) {
+                $this->dentist_id = $this->firstFreeDentist();
+            }
+        }
+        // Keep the time when switching dentist, if the new one is free then
+        if ($property === 'dentist_id' && $this->hour && ! $this->isFree($this->dentist_id)) {
             $this->hour = '';
         }
     }
@@ -104,6 +114,35 @@ new class extends Component {
         ))->values()->all();
     }
 
+    // Free times of every dentist on the chosen day
+    #[Computed]
+    public function freeTimes(): array
+    {
+        if (! $this->selected || ! $this->day) {
+            return [];
+        }
+
+        $date = Carbon::parse($this->day);
+
+        return $this->dentists->mapWithKeys(fn ($dentist) => [
+            $dentist->id => collect(app(Schedule::class)->slots($date, $this->selected->service->duration, $dentist->id))
+                ->where('free', true)->pluck('time')->values()->all(),
+        ])->all();
+    }
+
+    // Free at the chosen time, or at any time that day if none is chosen
+    public function isFree(int|string $dentistId): bool
+    {
+        $times = $this->freeTimes[(int) $dentistId] ?? [];
+
+        return $this->hour ? in_array($this->hour, $times, true) : $times !== [];
+    }
+
+    private function firstFreeDentist(): string
+    {
+        return (string) ($this->dentists->first(fn ($d) => $this->isFree($d->id))?->id ?? '');
+    }
+
     public function open(int $id): void
     {
         $booking = BookingRequest::where('status', 'pending')->findOrFail($id);
@@ -111,12 +150,24 @@ new class extends Component {
         $this->resetValidation();
         $this->reset('patient_id', 'reject_reason', 'message');
         $this->selectedId = $booking->id;
-        unset($this->selected, $this->matches);
+        unset($this->selected, $this->matches, $this->freeTimes, $this->availableTimes);
         // Preselect the patient who already has this email
         $this->patient_id = (string) ($this->emailPatient($booking)?->id ?? '');
-        $this->dentist_id = (string) ($booking->requested_dentist_id ?? $this->dentists->first()?->id);
         $this->day = $booking->preferred_date->format('Y-m-d');
         $this->hour = substr((string) $booking->preferred_time, 0, 5);
+        $requested = (string) ($booking->requested_dentist_id ?? '');
+
+        // Any dentist: take one who is free at the wanted time
+        $this->dentist_id = $requested ?: $this->firstFreeDentist();
+
+        if (! $this->dentist_id || ! $this->isFree($this->dentist_id)) {
+            $this->hour = '';
+
+            // Keep the requested dentist if they have another free time that day
+            if (! $requested || ! $this->isFree($requested)) {
+                $this->dentist_id = $this->firstFreeDentist();
+            }
+        }
     }
 
     private function emailPatient(BookingRequest $booking): ?Patient
@@ -127,6 +178,8 @@ new class extends Component {
     public function close(): void
     {
         $this->reset('selectedId', 'dentist_id', 'day', 'hour', 'patient_id', 'reject_reason');
+        // Otherwise the cached request keeps the modal open
+        unset($this->selected, $this->matches, $this->freeTimes, $this->availableTimes);
         $this->resetValidation();
     }
 
@@ -151,7 +204,11 @@ new class extends Component {
             // Chosen patient, else one with the same email, else a new one
             $patient = $this->patient_id
                 ? Patient::findOrFail($this->patient_id)
-                : $this->emailPatient($booking) ?? Patient::create(array_filter($booking->only(['first_name', 'last_name', 'phone_number', 'email'])));
+                : $this->emailPatient($booking) ?? Patient::create(array_filter(
+                $booking->only(['first_name', 'last_name', 'phone_number', 'email'])
+                // Link to the booker's account, if one has this email
+                + ['user_id' => $booking->email ? User::where('email', $booking->email)->value('id') : null]
+            ));
 
             $appointment = $patient->appointments()->create([
                 'dentist_id' => $this->dentist_id, 'service_id' => $service->id,
@@ -255,11 +312,18 @@ new class extends Component {
                     <p role="alert" class="text-red-500">{{ $errors->first() }}</p>
                 @endif
 
+                @if (! collect($this->freeTimes)->flatten()->count())
+                    <p class="text-red-500">No dentist is free on this day. Choose another day.</p>
+                @elseif (! $hour)
+                    <p class="text-amber-600">Choose a free time and confirm it with the patient.</p>
+                @endif
+
                 <form wire:submit="approve" class="grid gap-3 sm:grid-cols-2">
                     <label class="flex flex-col gap-1">Dentist
                         <select wire:model.live="dentist_id" class="{{ $input }}">
+                            <option value="" disabled>Choose a dentist</option>
                             @foreach ($this->dentists as $dentist)
-                                <option value="{{ $dentist->id }}">{{ $dentist->name }}</option>
+                                <option value="{{ $dentist->id }}" @disabled(! $this->isFree($dentist->id))>{{ $dentist->name }}{{ $this->isFree($dentist->id) ? '' : ' (not free)' }}</option>
                             @endforeach
                         </select>
                     </label>
@@ -267,7 +331,7 @@ new class extends Component {
                         <input type="date" wire:model.live="day" class="{{ $input }}">
                     </label>
                     <label class="flex flex-col gap-1">Time
-                        <select wire:model="hour" class="{{ $input }}">
+                        <select wire:model.live="hour" class="{{ $input }}">
                             <option value="">Choose a time</option>
                             @foreach ($this->availableTimes as $slot)
                                 <option value="{{ $slot['time'] }}" @disabled(! $slot['free'])>{{ $slot['time'] }}{{ $slot['free'] ? '' : ' (occupied)' }}</option>
