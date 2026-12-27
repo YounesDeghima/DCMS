@@ -113,15 +113,36 @@ class MenuHelper
         ];
     }
 
+    private static function getRoleItems(?string $role): array
+    {
+        $link = fn (string $name, string $icon, string $path) => compact('name', 'icon', 'path');
+        $dashboard = $link('Dashboard', 'dashboard', '/dashboard');
+        $patients = $link('Patients', 'user-profile', '/patients');
+
+        $items = match ($role) {
+            'receptionist' => [
+                $dashboard,
+                $link('Schedule', 'task', '/schedule'),
+                $link('Booking requests', 'email', '/requests'),
+                $patients,
+                $link('Billing', 'forms', '/billing'),
+            ],
+            'dentist' => [$dashboard, $link('My day', 'task', '/schedule'), $patients],
+            'patient' => [$link('My visits', 'calendar', '/my-visits')],
+            default => [],
+        };
+
+        return [...$items, $link('Profile', 'authentication', '/profile')];
+    }
+
     public static function getMenuGroups()
     {
         $role = auth()->user()?->role;
 
-        if ($role === 'patient') {
-            return [['title' => 'Menu', 'items' => [
-                ['name' => 'My visits', 'icon' => 'calendar', 'path' => '/my-visits'],
-                ['name' => 'Profile', 'icon' => 'user-profile', 'path' => '/profile'],
-            ]]];
+        // Admin sees the full menu below. Every other role gets only its own list,
+        // and a role that is not listed gets Profile only.
+        if ($role !== 'admin') {
+            return [['title' => 'Menu', 'items' => self::getRoleItems($role)]];
         }
 
         return [
