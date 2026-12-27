@@ -118,4 +118,14 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 });
+
+Alpine.store('online', { ids: [] });
+
+if (window.Echo) {
+    window.Echo.join('online')
+        .here(users => Alpine.store('online').ids = users.map(u => u.id))
+        .joining(user => Alpine.store('online').ids.push(user.id))
+        .leaving(user => Alpine.store('online').ids = Alpine.store('online').ids.filter(id => id !== user.id));
+}
+
 Livewire.start();

@@ -15,15 +15,20 @@ class MenuHelper
                 ],
             ],
             [
+                'icon'=>'user-profile',
+                'name'=>'Manage Users',
+                'subItems'=> [
+                    ['name'=>'Users', 'path'=>'/users'],
+                    ['name'=>'Profile','path'=>'/profile'],
+                    ['name'=>'Patients', 'path'=>'/patients'],
+                ],
+            ],
+            [
                 'icon' => 'calendar',
                 'name' => 'Calendar',
                 'path' => '/calendar',
             ],
-            [
-                'icon' => 'user-profile',
-                'name' => 'Patients',
-                'path' => '/profile',
-            ],
+
             [
                 'name' => 'Billings',
                 'icon' => 'forms',
@@ -39,11 +44,7 @@ class MenuHelper
                 'icon'=>'task',
                 'path'=>'/reports',
             ],
-            [
-                'icon' => 'user-profile',
-                'name' => 'Profile',
-                'path' => '/profile',
-            ],
+
             [
                 'name'=>'Forms',
                 'icon'=>'forms',

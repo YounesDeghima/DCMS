@@ -64,23 +64,29 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout',LogoutController::class)->name('logout');
     Route::put('/password', PasswordController::class)->name('password.change');
     Route::post('/account', [AccountController::class, 'delete'])->name('account.delete');
+
+    // calendar pages
+    Route::get('/calendar', function () {
+        return view('pages.calendar', ['title' => 'Calendar']);
+    })->name('calendar');
+
+// profile pages
+    Route::get('/profile', function () {
+        return view('pages.profile', ['title' => 'Profile']);
+    })->name('profile');
 });
 
 
+Route::get('/users', function () {
+    return view('pages.employees.admin.users', ['title' => 'Users']);
+})->middleware(['auth', 'role:admin'])->name('users');
 
 
+Route::get('/patients', function () {
+    return view('pages.employees.patients', ['title' => 'Patients']);
+})->middleware(['auth', 'role:admin,dentist,receptionist,assistant'])->name('patients');
 
 
-
-// calendar pages
-Route::get('/calendar', function () {
-    return view('pages.calendar', ['title' => 'Calendar']);
-})->name('calendar');
-
-// profile pages
-Route::get('/profile', function () {
-    return view('pages.profile', ['title' => 'Profile']);
-})->name('profile');
 
 // form pages
 Route::get('/form-elements', function () {
