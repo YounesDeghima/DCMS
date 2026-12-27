@@ -143,6 +143,7 @@
 
     @yield('content')
 
+    @livewireScriptConfig
 </body>
 
 @stack('scripts')

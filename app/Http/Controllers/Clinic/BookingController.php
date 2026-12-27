@@ -12,11 +12,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class BookingController extends Controller
 {
     /** Public form on the home page. */
-    public function store(Request $request)
+    public function store(Request $request, Schedule $schedule)
     {
         // Hidden field that only bots fill in
         if ($request->filled('website')) {
@@ -32,8 +33,18 @@ class BookingController extends Controller
             'service_id' => ['required', Rule::exists('services', 'id')->where('is_active', true)],
             'requested_dentist_id' => 'nullable|exists:dentists,id',
             'preferred_date' => ['required', 'date', 'after:today', 'before_or_equal:'.today()->addDays(config('clinic.booking_days_ahead'))->toDateString()],
+            'preferred_time' => 'required|date_format:H:i',
             'notes' => 'nullable|string|max:500',
         ]);
+
+        $slots = $schedule->slots(
+            Carbon::parse($data['preferred_date']),
+            Service::findOrFail($data['service_id'])->duration,
+            empty($data['requested_dentist_id']) ? null : (int) $data['requested_dentist_id'],
+        );
+        if (! collect($slots)->contains(fn ($s) => $s['free'] && $s['time'] === $data['preferred_time'])) {
+            throw ValidationException::withMessages(['preferred_time' => 'That time is not available. Please choose another one.']);
+        }
 
         // A double click must not create two requests
         BookingRequest::firstOrCreate(

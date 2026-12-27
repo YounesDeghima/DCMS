@@ -10,6 +10,18 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', 'cache.headers:no_store;private'])->group(function () {
     Route::get('/my-visits', PortalController::class)->middleware('role:patient')->name('patient.home');
 
+    // Dentists see their hours; only the admin changes them
+    Route::get('/my-hours', [\App\Http\Controllers\Clinic\DentistController::class, 'mine'])->middleware('role:dentist')->name('hours.mine');
+
+    Route::middleware('role:admin')->controller(\App\Http\Controllers\Clinic\DentistController::class)->group(function () {
+        Route::get('/dentists', 'index')->name('dentists.index');
+        Route::post('/dentists', 'store')->name('dentists.store');
+        Route::get('/dentists/{dentist}', 'show')->name('dentists.show');
+        Route::put('/dentists/{dentist}/hours', 'updateHours')->name('dentists.hours');
+        Route::post('/dentists/{dentist}/off', 'addTimeOff')->name('dentists.off.store');
+        Route::delete('/dentists/{dentist}/off', 'removeTimeOff')->name('dentists.off.destroy');
+    });
+
     // Front desk
     Route::middleware('role:admin,receptionist')->group(function () {
         Route::get('/requests', [BookingController::class, 'index'])->name('requests.index');
@@ -24,6 +36,7 @@ Route::middleware(['auth', 'cache.headers:no_store;private'])->group(function ()
     });
 
     Route::middleware('role:admin,dentist,receptionist')->group(function () {
+        Route::get('/calendar', [AppointmentController::class, 'calendar'])->name('calendar');
         Route::get('/schedule', [AppointmentController::class, 'index'])->name('schedule');
         Route::patch('/appointments/{appointment}', [AppointmentController::class, 'update'])->name('appointments.update');
         Route::get('/patients/{patient}', [PatientRecordController::class, 'show'])->name('patients.show');

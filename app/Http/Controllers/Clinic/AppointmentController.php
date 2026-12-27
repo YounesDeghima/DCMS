@@ -21,13 +21,41 @@ class AppointmentController extends Controller
         $date = Carbon::parse($request->input('date') ?: today());
         $user = $request->user();
 
+        $upcoming = $request->input('view') === 'upcoming';
+
         return view('pages.clinic.schedule', [
+            'upcoming' => $upcoming,
             'title' => $user->role === 'dentist' ? 'My day' : 'Schedule',
             'date' => $date,
             'appointments' => Appointment::with(['patient', 'dentist.user', 'service'])
-                ->whereDate('starts_at', $date)
+                ->when($upcoming,
+                    fn ($q) => $q->where('starts_at', '>=', today())->whereIn('status', ['pending', 'confirmed', 'checked_in']),
+                    fn ($q) => $q->whereDate('starts_at', $date))
                 ->when($user->role === 'dentist', fn ($q) => $q->where('dentist_id', $user->dentist?->id))
                 ->orderBy('starts_at')->get(),
+        ]);
+    }
+
+    /** A month of real visits. A dentist sees only their own. */
+    public function calendar(Request $request)
+    {
+        $request->validate(['month' => 'nullable|date_format:Y-m']);
+        $month = $request->filled('month') ? Carbon::parse($request->input('month').'-01') : today()->startOfMonth();
+        $from = $month->copy()->startOfWeek(Carbon::SUNDAY);
+        $to = $month->copy()->endOfMonth()->endOfWeek(Carbon::SATURDAY);
+        $user = $request->user();
+
+        return view('pages.clinic.calendar', [
+            'title' => 'Calendar',
+            'month' => $month,
+            'from' => $from,
+            'to' => $to,
+            'days' => Appointment::with('patient')
+                ->whereBetween('starts_at', [$from, $to])
+                ->whereNotIn('status', ['cancelled', 'no_show'])
+                ->when($user->role === 'dentist', fn ($q) => $q->where('dentist_id', $user->dentist?->id))
+                ->orderBy('starts_at')->get()
+                ->groupBy(fn ($a) => $a->starts_at->toDateString()),
         ]);
     }
 

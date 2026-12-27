@@ -22,6 +22,7 @@ class DashboardController extends Controller
 
         $today = Appointment::with(['patient', 'dentist.user', 'service'])
             ->whereDate('starts_at', today())
+            ->whereNotIn('status', ['cancelled', 'no_show'])
             ->when($role === 'dentist', fn ($q) => $q->where('dentist_id', $user->dentist?->id))
             ->orderBy('starts_at')->get();
 

@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Route;
 // dashboard pages
 // public home page
 Route::get('/', HomeController::class)->name('home');
-Route::post('/book', [BookingController::class, 'store'])->middleware('throttle:5,1')->name('book');
+Route::post('/book', [BookingController::class, 'store'])->middleware('throttle:5,1,book')->name('book');
+Route::get('/slots', \App\Http\Controllers\Clinic\SlotController::class)->middleware('throttle:slots')->name('slots');
 require __DIR__.'/clinic.php';
 //sign in controller
 Route::middleware('guest')->group(function () {
@@ -68,10 +69,6 @@ Route::middleware('auth')->group(function () {
     Route::put('/password', PasswordController::class)->name('password.change');
     Route::post('/account', [AccountController::class, 'delete'])->name('account.delete');
 
-    // calendar pages
-    Route::get('/calendar', function () {
-        return view('pages.calendar', ['title' => 'Calendar']);
-    })->name('calendar');
 
 // profile pages
     Route::get('/profile', function () {

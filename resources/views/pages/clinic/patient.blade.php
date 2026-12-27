@@ -39,8 +39,8 @@
                             @foreach ($dentists as $dentist) <option value="{{ $dentist->id }}">{{ $dentist->name }}</option> @endforeach
                         </x-ui.native-select>
                     </x-clinic.field>
-                    <x-clinic.field label="Day and time"><x-ui.input type="datetime-local" name="starts_at" required /></x-clinic.field>
-                    <x-ui.button type="submit" size="lg" class="self-end">Book visit</x-ui.button>
+                    <x-clinic.slot-picker class="sm:col-span-2" dentist-field="dentist_id" name="starts_at" />
+                    <x-ui.button type="submit" size="lg" class="sm:col-span-2">Book visit</x-ui.button>
                 </form>
             @endif
         </x-ui.card>

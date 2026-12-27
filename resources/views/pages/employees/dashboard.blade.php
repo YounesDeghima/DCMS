@@ -39,7 +39,7 @@
             <x-clinic.dashboard.soon title="Prescriptions" text="Write and print prescriptions." />
             <x-clinic.dashboard.soon title="Lab work" text="Follow crowns and braces sent to the lab." />
         @elseif ($role === 'admin')
-            <x-clinic.dashboard.soon title="Services, dentists and hours" text="Manage what can be booked, and when." />
+            <x-clinic.dashboard.soon title="Services and prices" text="Manage what patients can book." />
             <x-clinic.dashboard.soon title="Low stock" text="Items that need reordering." />
             <x-clinic.dashboard.soon title="Reports" text="Visits and income over time." />
         @endif

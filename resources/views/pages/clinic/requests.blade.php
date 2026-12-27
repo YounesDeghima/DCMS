@@ -12,12 +12,14 @@
                     <p class="text-sm text-gray-500 dark:text-gray-400">
                         Call <a class="text-brand-500" href="tel:{{ $booking->phone_number }}">{{ $booking->phone_number }}</a>
                         · {{ $booking->service->name }} ({{ $booking->service->duration }} min)<br>
-                        Wants {{ $booking->preferred_date->format('D d M Y') }} with {{ $booking->requestedDentist?->name ?? 'the first available dentist' }}
+                        Wants {{ $booking->preferred_date->format('D d M Y') }} {{ $booking->preferred_time ? 'at '.$booking->preferred_time : '' }} with {{ $booking->requestedDentist?->name ?? 'the first available dentist' }}
                         @if ($booking->notes) <br>“{{ $booking->notes }}” @endif
                     </p>
                 </div>
 
-                <form method="POST" action="{{ route('requests.approve', $booking) }}" class="grid gap-3 sm:grid-cols-2">
+                <details>
+                <summary class="cursor-pointer font-medium text-brand-500">Choose a time and approve</summary>
+                <form method="POST" action="{{ route('requests.approve', $booking) }}" class="mt-3 grid gap-3 sm:grid-cols-2">
                     @csrf
                     <x-clinic.field label="Dentist">
                         <x-ui.native-select name="dentist_id" required>
@@ -26,9 +28,8 @@
                             @endforeach
                         </x-ui.native-select>
                     </x-clinic.field>
-                    <x-clinic.field label="Day and time">
-                        <x-ui.input type="datetime-local" name="starts_at" value="{{ $booking->preferred_date->format('Y-m-d') }}T09:00" required />
-                    </x-clinic.field>
+                    <x-clinic.slot-picker class="sm:col-span-2" dentist-field="dentist_id" :service-id="$booking->service_id" name="starts_at"
+                        :date="$booking->preferred_date->format('Y-m-d')" :time="$booking->preferred_time" />
                     <x-clinic.field label="Patient record" class="sm:col-span-2">
                         <x-ui.native-select name="patient_id">
                             <option value="">Create a new patient</option>
@@ -39,6 +40,7 @@
                     </x-clinic.field>
                     <x-ui.button type="submit" class="sm:col-span-2">Approve after calling</x-ui.button>
                 </form>
+                </details>
 
                 <form method="POST" action="{{ route('requests.reject', $booking) }}" class="flex gap-2">
                     @csrf

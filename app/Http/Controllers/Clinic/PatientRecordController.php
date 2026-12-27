@@ -23,6 +23,11 @@ class PatientRecordController extends Controller
         $patient->load(['appointments' => fn ($q) => $q->with(['dentist.user', 'service'])->orderByDesc('starts_at'),
             'treatments.service', 'treatments.visits', 'files', 'user']);
 
+        // Next visit first, then past visits from the newest
+        [$next, $past] = $patient->appointments->partition(fn ($a) => $a->ends_at->isFuture());
+        $visits = $next->sortBy('starts_at')->concat($past->sortByDesc('starts_at'))->values();
+        $patient->setRelation('appointments', $visits);
+
         return view('pages.clinic.patient', [
             'title' => $patient->full_name,
             'patient' => $patient,
