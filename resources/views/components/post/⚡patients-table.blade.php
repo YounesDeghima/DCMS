@@ -44,7 +44,7 @@ new class extends Component {
         $patient = Patient::findOrFail($id);
         $this->editingId = $patient->id;
         $this->form = $patient->only(['first_name', 'last_name', 'gender', 'phone_number', 'email', 'address', 'allergies', 'medical_notes']);
-        $this->form['birth_date'] = $patient->birth_date->format('Y-m-d');
+        $this->form['birth_date'] = $patient->birth_date?->format('Y-m-d');
         $this->showForm = true;
     }
 
@@ -165,9 +165,9 @@ new class extends Component {
                 <tr wire:key="patient-{{ $patient->id }}-{{ md5($patient->toJson()) }}"
                     x-show="(gender === 'all' || gender === @js($patient->gender))
                             && @js(mb_strtolower("$patient->first_name $patient->last_name $patient->phone_number $patient->email")).includes(search.trim().toLowerCase())">
-                    <td class="px-4 py-3 font-medium text-gray-800 dark:text-white/90">{{ $patient->first_name }} {{ $patient->last_name }}</td>
-                    <td class="px-4 py-3">{{ $patient->birth_date->age }}</td>
-                    <td class="px-4 py-3">{{ $patient->gender }}</td>
+                    <td class="px-4 py-3 font-medium text-gray-800 dark:text-white/90"><a href="{{ route('patients.show', $patient) }}" class="hover:text-brand-500">{{ $patient->first_name }} {{ $patient->last_name }}</a></td>
+                    <td class="px-4 py-3">{{ $patient->birth_date?->age ?? '—' }}</td>
+                    <td class="px-4 py-3">{{ $patient->gender ?? '—' }}</td>
                     <td class="px-4 py-3">{{ $patient->phone_number }}</td>
                     <td class="px-4 py-3">{{ $patient->email }}</td>
                     <td class="px-4 py-3 whitespace-nowrap">

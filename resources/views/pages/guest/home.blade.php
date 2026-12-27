@@ -10,6 +10,7 @@
                 </a>
 
                 <nav class="hidden items-center gap-6 text-sm text-gray-600 md:flex dark:text-gray-400">
+                    <a href="#book" class="hover:text-brand-500">Book</a>
                     <a href="#services" class="hover:text-brand-500">Services</a>
                     <a href="#dentists" class="hover:text-brand-500">Dentists</a>
                     <a href="#hours" class="hover:text-brand-500">Opening hours</a>
@@ -45,11 +46,45 @@
                 </p>
 
                 <div class="mt-8 flex flex-wrap justify-center gap-3">
-                    @guest
-                        <x-ui.button as="a" size="lg" href="{{ route('signup') }}">Create an account</x-ui.button>
-                    @endguest
+                    <x-ui.button as="a" size="lg" href="#book">Book appointment</x-ui.button>
                     <x-ui.button as="a" variant="outline" size="lg" href="#services">View services</x-ui.button>
                 </div>
+            </section>
+
+            {{-- Booking --}}
+            <section id="book" class="scroll-mt-20 py-10">
+                <h2 class="text-heading-six mb-6 font-semibold text-gray-800 dark:text-white/90">Book an appointment</h2>
+
+                <x-ui.card class="max-w-2xl">
+                    @if (session('booked'))
+                        <p role="status" class="text-sm font-medium text-green-600">{{ session('booked') }}</p>
+                    @endif
+                    <x-clinic.flash />
+
+                    <form method="POST" action="{{ route('book') }}" class="grid gap-4 sm:grid-cols-2">
+                        @csrf
+                        <input type="text" name="website" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true">
+                        <x-clinic.field label="First name"><x-ui.input name="first_name" value="{{ old('first_name') }}" autocomplete="given-name" required /></x-clinic.field>
+                        <x-clinic.field label="Last name"><x-ui.input name="last_name" value="{{ old('last_name') }}" autocomplete="family-name" required /></x-clinic.field>
+                        <x-clinic.field label="Phone number"><x-ui.input type="tel" name="phone_number" value="{{ old('phone_number') }}" placeholder="0555 00 00 00" required /></x-clinic.field>
+                        <x-clinic.field label="Preferred day"><x-ui.input type="date" name="preferred_date" value="{{ old('preferred_date') }}" min="{{ today()->addDay()->toDateString() }}" max="{{ today()->addDays(config('clinic.booking_days_ahead'))->toDateString() }}" required /></x-clinic.field>
+                        <x-clinic.field label="Service">
+                            <x-ui.native-select name="service_id" required>
+                                @foreach ($services as $service) <option value="{{ $service->id }}" @selected(old('service_id') == $service->id)>{{ $service->name }}</option> @endforeach
+                            </x-ui.native-select>
+                        </x-clinic.field>
+                        <x-clinic.field label="Dentist">
+                            <x-ui.native-select name="requested_dentist_id">
+                                <option value="">First available</option>
+                                @foreach ($dentists as $dentist)
+                                    <option value="{{ $dentist->id }}" @selected(old('requested_dentist_id') == $dentist->id)>{{ $dentist->name }}@if ($freeDays[$dentist->id]) (from {{ $freeDays[$dentist->id]->format('d M') }}) @endif</option>
+                                @endforeach
+                            </x-ui.native-select>
+                        </x-clinic.field>
+                        <x-clinic.field label="Anything we should know? (optional)" class="sm:col-span-2"><x-ui.textarea name="notes" maxlength="500">{{ old('notes') }}</x-ui.textarea></x-clinic.field>
+                        <x-ui.button type="submit" size="lg" class="sm:col-span-2">Send request</x-ui.button>
+                    </form>
+                </x-ui.card>
             </section>
 
             {{-- Services --}}
@@ -87,7 +122,8 @@
                                 <p class="font-medium text-gray-800 dark:text-white/90">
                                     Dr. {{ $dentist->user->first_name }} {{ $dentist->user->last_name }}
                                 </p>
-                                <p class="text-sm text-gray-500 dark:text-gray-400">{{ $dentist->specialty }}</p>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">{{ str_replace('_', ' ', $dentist->specialty) }}</p>
+                                @if ($freeDays[$dentist->id]) <p class="text-sm text-brand-500">Free from {{ $freeDays[$dentist->id]->format('D d M') }}</p> @endif
                             </div>
                         </x-ui.card>
                     @empty

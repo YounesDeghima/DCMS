@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Clinic\BookingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LogoutController;
@@ -13,6 +14,8 @@ use Illuminate\Support\Facades\Route;
 // dashboard pages
 // public home page
 Route::get('/', HomeController::class)->name('home');
+Route::post('/book', [BookingController::class, 'store'])->middleware('throttle:5,1')->name('book');
+require __DIR__.'/clinic.php';
 //sign in controller
 Route::middleware('guest')->group(function () {
     Route::get('/signin', function () {

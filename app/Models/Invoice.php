@@ -34,4 +34,14 @@ class Invoice extends Model
     {
         return $this->hasMany(Payment::class);
     }
+
+    public function treatments(): HasMany
+    {
+        return $this->hasMany(Treatment::class);
+    }
+
+    public function getBalanceAttribute(): float
+    {
+        return round($this->total - $this->payments->sum('amount'), 2);
+    }
 }

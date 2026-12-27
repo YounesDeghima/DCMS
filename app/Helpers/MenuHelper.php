@@ -6,7 +6,15 @@ class MenuHelper
 {
     public static function getMainNavItems()
     {
+        $role = auth()->user()?->role;
+        $clinic = [['name' => $role === 'dentist' ? 'My day' : 'Schedule', 'icon' => 'task', 'path' => '/schedule']];
+
+        if (in_array($role, ['admin', 'receptionist'])) {
+            $clinic[] = ['name' => 'Booking requests', 'icon' => 'email', 'path' => '/requests'];
+        }
+
         return [
+            ...$clinic,
             [
                 'icon' => 'dashboard',
                 'name' => 'Dashboard',
@@ -107,6 +115,15 @@ class MenuHelper
 
     public static function getMenuGroups()
     {
+        $role = auth()->user()?->role;
+
+        if ($role === 'patient') {
+            return [['title' => 'Menu', 'items' => [
+                ['name' => 'My visits', 'icon' => 'calendar', 'path' => '/my-visits'],
+                ['name' => 'Profile', 'icon' => 'user-profile', 'path' => '/profile'],
+            ]]];
+        }
+
         return [
             [
                 'title' => 'Menu',
