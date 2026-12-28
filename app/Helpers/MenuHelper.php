@@ -4,91 +4,13 @@ namespace App\Helpers;
 
 class MenuHelper
 {
-    public static function getMainNavItems()
-    {
-        $role = auth()->user()?->role;
-        $clinic = [['name' => $role === 'dentist' ? 'My day' : 'Schedule', 'icon' => 'task', 'path' => '/schedule']];
-
-        if (in_array($role, ['admin', 'receptionist'])) {
-            $clinic[] = ['name' => 'Booking requests', 'icon' => 'email', 'path' => '/requests'];
-        }
-
-        if ($role === 'admin') {
-            $clinic[] = ['name' => 'Dentists', 'icon' => 'user-profile', 'path' => '/dentists'];
-        }
-
-        return [
-            ...$clinic,
-            [
-                'icon' => 'dashboard',
-                'name' => 'Dashboard',
-                'subItems' => [
-                    ['name' => 'Ecommerce', 'path' => '/ecommerce'],
-                ],
-            ],
-            [
-                'icon'=>'user-profile',
-                'name'=>'Manage Users',
-                'subItems'=> [
-                    ['name'=>'Users', 'path'=>'/users'],
-                    ['name'=>'Profile','path'=>'/profile'],
-                    ['name'=>'Patients', 'path'=>'/patients'],
-                ],
-            ],
-            [
-                'icon' => 'calendar',
-                'name' => 'Calendar',
-                'path' => '/calendar',
-            ],
-
-            [
-                'name' => 'Billings',
-                'icon' => 'forms',
-                'path' => '/billing',
-            ],
-            [
-                'name'=>'Inventory',
-                'icon'=>'ui-elements',
-                'subItems'=> [
-                    ['name'=>'Inventory Items','path'=>'/inventoryItems'],
-                    ['name'=>'Stock','path'=>'/stock'],
-                    ['name'=>'Stock Log','path'=>'/stockLog'],
-                ]
-            ],
-            [
-                'name'=>'Reports',
-                'icon'=>'task',
-                'path'=>'/reports',
-            ],
-
-            [
-                'name'=>'Forms',
-                'icon'=>'forms',
-                'subItems' => [
-                    ['name' => 'Form Elements', 'path' => '/form-elements', 'pro' => false],
-                ],
-            ],
-            [
-                'name' => 'Tables',
-                'icon' => 'tables',
-                'subItems' => [
-                    ['name' => 'Basic Tables', 'path' => '/basic-tables', 'pro' => false],
-                ],
-            ],
-            [
-                'name' => 'Pages',
-                'icon' => 'pages',
-                'subItems' => [
-                    ['name' => 'Blank Page', 'path' => '/blank', 'pro' => false],
-                    ['name' => '404 Error', 'path' => '/error-404', 'pro' => false],
-                ],
-            ],
-        ];
-    }
-
     public static function getOthersItems()
     {
         return [
+            ['icon' => 'dashboard', 'name' => 'Ecommerce', 'path' => '/ecommerce'],
+            ['icon' => 'forms', 'name' => 'Forms', 'subItems' => [['name' => 'Form Elements', 'path' => '/form-elements']]],
+            ['icon' => 'tables', 'name' => 'Tables', 'subItems' => [['name' => 'Basic Tables', 'path' => '/basic-tables']]],
+            ['icon' => 'pages', 'name' => 'Pages', 'subItems' => [['name' => 'Blank Page', 'path' => '/blank'], ['name' => '404 Error', 'path' => '/error-404']]],
             [
                 'icon' => 'charts',
                 'name' => 'Charts',
@@ -153,15 +75,20 @@ class MenuHelper
             return [['title' => 'Menu', 'items' => self::getRoleItems($role)]];
         }
 
+        $link = fn (string $name, string $icon, string $path) => compact('name', 'icon', 'path');
+        $group = fn (string $title, array $items) => compact('title', 'items');
+
         return [
-            [
-                'title' => 'Menu',
-                'items' => self::getMainNavItems(),
-            ],
-            [
-                'title' => 'Others',
-                'items' => self::getOthersItems(),
-            ],
+            $group('Overview', [$link('Dashboard', 'dashboard', '/dashboard'), $link('Calendar', 'calendar', '/calendar')]),
+            $group('Clinic', [
+                $link('Schedule', 'task', '/schedule'),
+                $link('Booking requests', 'email', '/requests'),
+                $link('Patients', 'user-profile', '/patients'),
+                $link('Billing', 'forms', '/billing'),
+            ]),
+            $group('Management', [$link('Dentists', 'user-profile', '/dentists'), $link('Users', 'user-profile', '/users')]),
+            $group('Account', [$link('Profile', 'authentication', '/profile')]),
+            $group('Others', self::getOthersItems()),
         ];
     }
 

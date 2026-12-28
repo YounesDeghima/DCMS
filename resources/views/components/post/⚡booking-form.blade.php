@@ -172,9 +172,13 @@ new class extends Component {
         </x-clinic.field>
 
         <x-clinic.field label="Day">
-            <x-ui.input type="date" wire:model.live="preferred_date"
+            {{--<x-ui.input type="date" wire:model.live="preferred_date"
                         min="{{ today()->addDay()->toDateString() }}"
-                        max="{{ today()->addDays(config('clinic.booking_days_ahead'))->toDateString() }}" />
+                        max="{{ today()->addDays(config('clinic.booking_days_ahead'))->toDateString() }}" />--}}
+            <div class="w-44">
+                <x-main.forms.form-elements.default-inputs.date-picker-input wire:model.live="preferred_date" min="{{ today()->addDay()->toDateString() }}"
+                                                                             max="{{ today()->addDays(config('clinic.booking_days_ahead'))->toDateString() }}"/>
+            </div>
             @error('preferred_date') <p class="text-sm text-red-500">{{ $message }}</p> @enderror
         </x-clinic.field>
 

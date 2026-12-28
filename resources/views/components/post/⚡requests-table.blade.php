@@ -249,7 +249,9 @@ new class extends Component {
 
     <div class="mb-4 flex flex-wrap gap-3">
         <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search name" aria-label="Name" class="{{ $input }}">
-        <input type="date" wire:model.live="date" aria-label="Wanted day" class="{{ $input }}">
+        <div class="w-44">
+            <x-main.forms.form-elements.default-inputs.date-picker-input wire:model.live="date" placeholder="Wanted day" aria-label="Wanted day" />
+        </div>
         <select wire:model.live="time" aria-label="Wanted time" class="{{ $input }}">
             <option value="">Any time</option>
             <option value="morning">Morning</option>

@@ -3,7 +3,7 @@
     Unavailable times are greyed out. Sends either one "name" field (date and time together)
     or two fields, "dateName" and "timeName".
 --}}
-@props(['dentistField', 'serviceId' => null, 'name' => null, 'dateName' => null, 'timeName' => null, 'date' => null, 'time' => null, 'min' => null, 'ignore' => null])
+@props(['dentistField', 'serviceId' => null, 'name' => null, 'dateName' => null, 'timeName' => null, 'date' => null, 'time' => null, 'min' => null, 'ignore' => null, 'required' => true])
 <div {{ $attributes->class('flex flex-col gap-2') }}
     x-data="{
         date: @js($date ?? ''), time: @js($time ?? ''), slots: [], info: '', state: 'idle', request: 0, error: '',
@@ -33,7 +33,7 @@
     }"
     x-init="load(); $root.closest('details')?.addEventListener('toggle', () => load()); $root.closest('form').addEventListener('change', e => { if (['service_id', @js($dentistField)].includes(e.target.name)) load() })">
     <x-clinic.field label="Day">
-        <x-ui.input type="date" :name="$dateName" x-model="date" x-on:change="load()" min="{{ $min ?? today()->toDateString() }}" max="{{ today()->addDays(config('clinic.booking_days_ahead'))->toDateString() }}" required />
+        <x-ui.input type="date" :name="$dateName" x-model="date" x-on:change="load()" min="{{ $min ?? today()->toDateString() }}" max="{{ today()->addDays(config('clinic.booking_days_ahead'))->toDateString() }}" :required="$required" />
     </x-clinic.field>
 
     <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Time</p>

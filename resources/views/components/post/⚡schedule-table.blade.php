@@ -114,7 +114,10 @@ new class extends Component {
         <div class="flex flex-wrap items-center justify-between gap-3">
             <x-ui.card.title class="mb-0">{{ $title }} · {{ $upcoming ? 'Upcoming' : $this->day->format('D d M Y') }}</x-ui.card.title>
             <div class="flex items-center gap-2">
-                <x-ui.input type="date" wire:model.live="date" aria-label="Day" />
+                <div class="w-44">
+                    <x-main.forms.form-elements.default-inputs.date-picker-input wire:model.live="date" aria-label="Day" />
+                </div>
+
                 <button type="button" class="text-sm text-brand-500" wire:click="toggleView">{{ $upcoming ? 'Today' : 'All upcoming' }}</button>
             </div>
         </div>
