@@ -83,9 +83,8 @@ new class extends Component {
                     <td class="px-4 py-3 font-medium text-gray-800 dark:text-white/90">
                         <span class="me-2 inline-block size-2 rounded-full"
                               :class="$store.online.ids.includes({{ $user->id }}) ? 'bg-green-500' : 'bg-gray-300'"></span>
-                        {{ $user->name }}
-                        {{ $user->last_name }}</td>
-                    <td class="px-4 py-3 font-medium text-gray-800 dark:text-white/90">{{ $user->first_name }}</td>
+                        <a class="text-brand-500 hover:underline" href="{{ route('users.show', $user) }}">{{ $user->name }} {{ $user->last_name }}</a></td>
+                    <td class="px-4 py-3 font-medium"><a class="text-brand-500 hover:underline" href="{{ route('users.show', $user) }}">{{ $user->first_name }}</a></td>
                     <td class="px-4 py-3 text-gray-500 dark:text-gray-400">{{ $user->email }}</td>
                     <td class="px-4 py-3">
                         <select wire:change="updateRole({{ $user->id }}, $event.target.value)"

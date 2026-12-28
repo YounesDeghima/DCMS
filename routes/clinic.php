@@ -27,6 +27,8 @@ Route::middleware(['auth', 'cache.headers:no_store;private'])->group(function ()
         Route::get('/requests', [BookingController::class, 'index'])->name('requests.index');
         Route::post('/requests/{booking}/approve', [BookingController::class, 'approve'])->name('requests.approve');
         Route::post('/requests/{booking}/reject', [BookingController::class, 'reject'])->name('requests.reject');
+        Route::get('/appointments/{appointment}/edit', [AppointmentController::class, 'edit'])->name('appointments.edit');
+        Route::put('/appointments/{appointment}', [AppointmentController::class, 'save'])->name('appointments.save');
         Route::post('/patients/{patient}/visits', [AppointmentController::class, 'store'])->name('visits.store');
         Route::post('/patients/{patient}/account', [PatientRecordController::class, 'createAccount'])->name('patients.account');
         Route::get('/billing', [BillingController::class, 'index'])->name('billing');
@@ -41,6 +43,9 @@ Route::middleware(['auth', 'cache.headers:no_store;private'])->group(function ()
         Route::patch('/appointments/{appointment}', [AppointmentController::class, 'update'])->name('appointments.update');
         Route::get('/patients/{patient}', [PatientRecordController::class, 'show'])->name('patients.show');
     });
+
+    Route::get('/users/{user}', fn (\App\Models\User $user) => view('pages.employees.user', ['title' => 'User profile', 'user' => $user]))
+        ->middleware('role:admin')->name('users.show');
 
     // Medical data: not for the front desk
     Route::middleware('role:admin,dentist')->group(function () {

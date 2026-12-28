@@ -35,18 +35,15 @@
                                     @endif
                                     <x-ui.button type="submit" name="status" value="completed" size="xs" variant="outline">Complete</x-ui.button>
                                 </form>
-                                @if ($front)
-                                    <details>
-                                        <summary class="cursor-pointer text-brand-500">Reschedule</summary>
-                                        <form method="POST" action="{{ route('appointments.update', $appointment) }}" class="mt-2 flex w-80 max-w-full flex-col gap-2">
-                                            @csrf @method('PATCH')
-                                            <input type="hidden" name="dentist_id" value="{{ $appointment->dentist_id }}">
-                                            <x-clinic.slot-picker dentist-field="dentist_id" :service-id="$appointment->service_id" :ignore="$appointment->id" name="starts_at" />
-                                            <x-ui.button type="submit" size="sm">Save</x-ui.button>
-                                        </form>
-                                    </details>
-                                @endif
                             </div>
+                        @endif
+                        @if ($front)
+                            <a class="text-brand-500" href="{{ route('appointments.edit', $appointment) }}">Edit</a>
+                        @elseif ($appointment->status === 'completed')
+                            <form method="POST" action="{{ route('appointments.update', $appointment) }}">
+                                @csrf @method('PATCH')
+                                <x-ui.button type="submit" name="status" value="confirmed" size="xs" variant="outline">Undo complete</x-ui.button>
+                            </form>
                         @endif
                     </td>
                 </tr>
