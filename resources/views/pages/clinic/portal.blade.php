@@ -26,4 +26,7 @@
             </x-ui.table>
         </x-ui.card>
     </div>
+    @if ($me = auth()->user()->patient)
+        <div class="mt-4"><livewire:post.patient-notes :patient="$me" /></div>
+    @endif
 @endsection

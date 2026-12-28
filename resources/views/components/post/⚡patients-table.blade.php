@@ -274,7 +274,7 @@ new class extends Component {
             <tbody class="divide-y divide-gray-100 text-gray-600 dark:divide-white/5 dark:text-gray-400">
             @forelse ($this->patients as $patient)
                 <tr wire:key="patient-{{ $patient->id }}-{{ md5($patient->toJson()) }}">
-                    <td class="px-4 py-3 font-medium text-gray-800 dark:text-white/90">{{ $patient->first_name }} {{ $patient->last_name }}</td>
+                    <td class="px-4 py-3 font-medium text-gray-800 dark:text-white/90">@if (auth()->user()->role === 'assistant') {{ $patient->full_name }} @else <a class="text-brand-500" href="{{ route('patients.show', $patient) }}">{{ $patient->full_name }}</a> @endif</td>
                     <td class="px-4 py-3">{{ $patient->birth_date?->age ?? '—' }}</td>
                     <td class="px-4 py-3">{{ $patient->gender ?? '—' }}</td>
                     <td class="px-4 py-3">{{ $patient->phone_number }}</td>

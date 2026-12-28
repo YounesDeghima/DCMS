@@ -6,6 +6,35 @@
     @php($medical = in_array($role, ['admin', 'dentist']))
     @php($front = in_array($role, ['admin', 'receptionist']))
 
+    @php($next = $patient->appointments->where('starts_at', '>', now())->whereIn('status', ['confirmed', 'checked_in'])->sortBy('starts_at')->first())
+    @php($last = $patient->appointments->firstWhere('status', 'completed'))
+    <div x-data="{ tab: $persist('overview').as('patient-tab-{{ $patient->id }}') }" class="space-y-4 text-gray-700 dark:text-gray-300">
+    <x-ui.card>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <x-ui.card.title class="mb-0">{{ $patient->full_name }}</x-ui.card.title>
+                <p class="text-sm text-gray-500">{{ $patient->phone_number }}{{ $patient->birth_date ? ' · '.$patient->birth_date->age.' years' : '' }}</p>
+            </div>
+            @if ($role === 'dentist')
+                <a href="{{ route('dentist.patient', $patient) }}" class="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white">Open work screen</a>
+            @endif
+        </div>
+        @if ($medical && $patient->allergies)
+            <p class="rounded-lg bg-red-50 p-3 text-sm font-medium text-red-600 dark:bg-red-500/10">Allergies: {{ $patient->allergies }}</p>
+        @endif
+        <div class="flex flex-wrap gap-2 text-sm">
+            @foreach (['overview' => 'Overview', 'visits' => 'Visits and treatments'] + ($medical ? ['teeth' => 'Teeth', 'notes' => 'Notes and prescriptions', 'files' => 'Files and photos'] : []) as $key => $label)
+                <button type="button" @click="tab = '{{ $key }}'" :class="tab === '{{ $key }}' && 'bg-brand-500 text-white'" class="rounded-lg px-3 py-1.5 font-medium">{{ $label }}</button>
+            @endforeach
+        </div>
+    </x-ui.card>
+
+    <div x-show="tab === 'overview'" class="space-y-4">
+        <div class="grid gap-4 md:grid-cols-3">
+            @foreach (['Next appointment' => $next ? $next->starts_at->format('d M Y H:i').' · '.$next->service->name : 'None booked', 'Last visit' => $last ? $last->starts_at->format('d M Y').' · '.$last->service->name : 'No finished visit', 'Unfinished treatments' => $patient->treatments->where('status', 'in_progress')->map(fn ($x) => $x->service?->name)->join(', ') ?: 'None'] as $label => $value)
+                <x-ui.card><p class="text-sm text-gray-500">{{ $label }}</p><p class="font-medium">{{ $value }}</p></x-ui.card>
+            @endforeach
+        </div>
     <div class="grid gap-4 lg:grid-cols-2">
         <x-ui.card>
             <x-ui.card.title class="mb-0">{{ $patient->full_name }}</x-ui.card.title>
@@ -55,22 +84,14 @@
                     <x-ui.button type="submit" class="self-start">Save</x-ui.button>
                 </form>
 
-                <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Radiographs and files</p>
-                @forelse ($patient->files as $file)
-                    <a class="text-sm text-brand-500" href="{{ route('files.download', $file) }}">{{ $file->name }}</a>
-                @empty
-                    <p class="text-sm text-gray-500">No files yet.</p>
-                @endforelse
-                <form method="POST" action="{{ route('files.store', $patient) }}" enctype="multipart/form-data" class="flex gap-2">
-                    @csrf
-                    <x-ui.input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required />
-                    <x-ui.button type="submit" size="lg">Upload</x-ui.button>
-                </form>
             </x-ui.card>
         @endif
     </div>
 
-    <x-ui.card class="mt-4">
+    </div>
+
+    <div x-show="tab === 'visits'" x-cloak class="space-y-4">
+    <x-ui.card >
         <x-ui.card.title class="mb-0">Treatments</x-ui.card.title>
         <x-ui.table>
             <x-slot:head><th>Treatment</th><th>Visits</th><th>Price</th><th>Status</th><th></th></x-slot:head>
@@ -120,7 +141,7 @@
         @endif
     </x-ui.card>
 
-    <x-ui.card class="mt-4">
+    <x-ui.card >
         <x-ui.card.title class="mb-0">Visits</x-ui.card.title>
         <x-ui.table>
             <x-slot:head><th>When</th><th>For</th><th>Dentist</th><th>Status</th></x-slot:head>
@@ -129,4 +150,12 @@
             @endforeach
         </x-ui.table>
     </x-ui.card>
+    </div>
+
+    @if ($medical)
+        <div x-show="tab === 'teeth'" x-cloak><livewire:post.tooth-chart :patient="$patient" /></div>
+        <div x-show="tab === 'notes'" x-cloak><livewire:post.patient-notes :patient="$patient" /></div>
+        <div x-show="tab === 'files'" x-cloak><livewire:post.patient-files :patient="$patient" /></div>
+    @endif
+    </div>
 @endsection
