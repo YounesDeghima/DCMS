@@ -326,7 +326,7 @@ new class extends Component {
                         @foreach ($patient->treatments as $treatment)
                             <label class="flex h-6 items-center gap-2 whitespace-nowrap">
                                 <input type="checkbox" value="{{ $treatment->id }}" x-model="selected">
-                                <span class="flex-1">{{ $treatment->service?->name }} @if ($treatment->is_urgent) (urgent) @endif</span>
+                                <span class="flex-1">{{ $treatment->service?->name }} @if ($treatment->is_urgent) (urgent) @endif @if ($treatment->billing_note) <small class="block text-amber-600">{{ $treatment->billing_note }}</small> @endif</span>
                                 <span>{{ number_format($treatment->price) }} {{ $da }}</span>
                             </label>
                         @endforeach

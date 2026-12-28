@@ -8,6 +8,9 @@ use App\Http\Controllers\Clinic\PortalController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'cache.headers:no_store;private'])->group(function () {
+    Route::get('/current-patient/{patient?}', fn (?\App\Models\Patient $patient = null) => view('pages.clinic.current-patient', ['title' => 'Current patient', 'patientId' => $patient?->id]))
+        ->middleware('role:dentist')->name('dentist.patient');
+
     Route::get('/my-visits', PortalController::class)->middleware('role:patient')->name('patient.home');
 
     // Dentists see their hours; only the admin changes them
@@ -54,5 +57,6 @@ Route::middleware(['auth', 'cache.headers:no_store;private'])->group(function ()
         Route::patch('/treatments/{treatment}', [PatientRecordController::class, 'updateTreatment'])->name('treatments.update');
         Route::post('/patients/{patient}/files', [PatientRecordController::class, 'upload'])->name('files.store');
         Route::get('/files/{file}', [PatientRecordController::class, 'download'])->name('files.download');
+        Route::get('/files/{file}/view', fn (\App\Models\PatientFile $file) => \Illuminate\Support\Facades\Storage::disk('local')->response($file->path, $file->name))->name('files.view');
     });
 });
