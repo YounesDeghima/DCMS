@@ -2,6 +2,7 @@
 
 use App\Models\Appointment;
 use App\Models\BookingRequest;
+use App\Models\Treatment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -71,14 +72,45 @@ new class extends Component {
         // Dentists can only complete appointments
         abort_if($role === 'dentist' && $status !== 'completed', 403);
 
-        $appointment = Appointment::query()
-            ->when($role === 'dentist', fn ($q) => $q->whereRelation('dentist', 'user_id', Auth::id()))
-            ->whereIn('status', ['confirmed', 'checked_in', 'pending'])
-            ->findOrFail($id);
+        DB::transaction(function () use ($id, $status, $role) {
+            $appointment = Appointment::query()
+                ->when($role === 'dentist', fn ($q) => $q->whereRelation('dentist', 'user_id', Auth::id()))
+                ->whereIn('status', ['confirmed', 'checked_in', 'pending'])
+                ->lockForUpdate()
+                ->findOrFail($id);
 
-        $appointment->update(['status' => $status]);
+            $appointment->update(['status' => $status]);
+
+            if ($status === 'completed') {
+                $this->recordTreatment($appointment);
+            }
+        });
+
         unset($this->appointments);
     }
+    // Nothing recorded for this appointment, so the booked service is what was done
+    private function recordTreatment(Appointment $appointment): void
+    {
+        $recorded = Treatment::where('appointment_id', $appointment->id)
+            ->orWhereHas('visits', fn ($v) => $v->whereKey($appointment->id))
+            ->exists();
+
+        if ($recorded) {
+            return;
+        }
+
+        Treatment::create([
+            'patient_id' => $appointment->patient_id,
+            'dentist_id' => $appointment->dentist_id,
+            'appointment_id' => $appointment->id,
+            'service_id' => $appointment->service_id,
+            'notes' => $appointment->notes ?? '',
+            'price' => $appointment->service->price,
+            'preformed_at' => now(),
+            'is_urgent' => false,
+        ]);
+    }
+
     public function rewind(int $id): void
     {
         abort_unless(in_array(Auth::user()->role, ['admin', 'receptionist'], true), 403);
