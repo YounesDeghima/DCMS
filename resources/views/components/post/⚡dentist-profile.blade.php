@@ -252,12 +252,18 @@ new class extends Component {
 
             @if ($this->isAdmin())
                 <form wire:submit="addTimeOff" class="grid grid-cols-2 gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
-                    <label class="flex min-w-0 flex-col gap-1">From
+                    <div class="w-44">
+                        <x-main.forms.form-elements.default-inputs.date-picker-input wire:model.live="date" min="{{ today()->toDateString() }} " aria-label="From" />
+                    </div>
+                    <div class="w-44">
+                        <x-main.forms.form-elements.default-inputs.date-picker-input wire:model.live="date" min="{{ today()->toDateString() }}" aria-label="To" />
+                    </div>
+                    {{--<label class="flex min-w-0 flex-col gap-1">From
                         <input type="date" wire:model="off_start" min="{{ today()->toDateString() }}" class="{{ $input }} w-full">
                     </label>
                     <label class="flex min-w-0 flex-col gap-1">To
                         <input type="date" wire:model="off_end" min="{{ today()->toDateString() }}" class="{{ $input }} w-full">
-                    </label>
+                    </label>--}}
                     <input type="text" wire:model="reason" placeholder="Reason (optional)" aria-label="Reason" class="{{ $input }} col-span-2">
 
                     @error('off_start') <p class="col-span-2 text-red-500">{{ $message }}</p> @enderror

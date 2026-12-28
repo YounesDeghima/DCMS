@@ -329,9 +329,11 @@ new class extends Component {
                             @endforeach
                         </select>
                     </label>
-                    <label class="flex flex-col gap-1">Day
-                        <input type="date" wire:model.live="day" class="{{ $input }}">
-                    </label>
+                    <div class="flex flex-col gap-1">Day
+                        <x-main.forms.form-elements.default-inputs.date-picker-input wire:model.live="day" aria-label="Day" />
+                    </div>
+
+
                     <label class="flex flex-col gap-1">Time
                         <select wire:model.live="hour" class="{{ $input }}">
                             <option value="">Choose a time</option>

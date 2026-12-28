@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Appointment;
+use App\Models\BookingRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -52,7 +54,7 @@ new class extends Component {
     public function appointments()
     {
         return Appointment::with(['patient', 'service', 'dentist'])
-            ->when(Auth::user()->role === 'dentist', fn ($q) => $q->where('dentist_id', Auth::id()))
+            ->when(Auth::user()->role === 'dentist', fn ($q) => $q->whereRelation('dentist', 'user_id', Auth::id()))
             ->when(
                 $this->view === 'upcoming',
                 fn ($q) => $q->where('starts_at', '>=', now()),
@@ -70,13 +72,50 @@ new class extends Component {
         abort_if($role === 'dentist' && $status !== 'completed', 403);
 
         $appointment = Appointment::query()
-            ->when($role === 'dentist', fn ($q) => $q->where('dentist_id', Auth::id()))
+            ->when($role === 'dentist', fn ($q) => $q->whereRelation('dentist', 'user_id', Auth::id()))
             ->whereIn('status', ['confirmed', 'checked_in', 'pending'])
             ->findOrFail($id);
 
         $appointment->update(['status' => $status]);
         unset($this->appointments);
     }
+    public function rewind(int $id): void
+    {
+        abort_unless(in_array(Auth::user()->role, ['admin', 'receptionist'], true), 403);
+
+        DB::transaction(function () use ($id) {
+            $appointment = Appointment::with('patient')
+                ->whereIn('status', ['confirmed', 'pending'])
+                ->lockForUpdate()
+                ->findOrFail($id);
+
+            $booking = BookingRequest::where('appointment_id', $appointment->id)->first();
+
+            if ($booking) {
+                $booking->update(['status' => 'pending', 'appointment_id' => null, 'handled_by' => null]);
+            } else {
+                // Booked at the clinic, so there is no request to reopen
+                BookingRequest::create([
+                    'first_name' => $appointment->patient->first_name,
+                    'last_name' => $appointment->patient->last_name,
+                    'phone_number' => $appointment->patient->phone_number,
+                    'email' => $appointment->patient->email,
+                    'service_id' => $appointment->service_id,
+                    'requested_dentist_id' => $appointment->dentist_id,
+                    'preferred_date' => $appointment->starts_at->toDateString(),
+                    'preferred_time' => $appointment->starts_at->format('H:i'),
+                    'notes' => $appointment->notes,
+                    'status' => 'pending',
+                ]);
+            }
+
+            // Cancelled, not deleted: keeps the history and frees the time slot
+            $appointment->update(['status' => 'cancelled']);
+        });
+
+        unset($this->appointments, $this->filtered);
+    }
+
     public string $time = '';
     public string $patient = '';
     public string $service = '';
@@ -175,16 +214,9 @@ new class extends Component {
                                     @endif
                                     <x-ui.button type="button" wire:click="setStatus({{ $appointment->id }}, 'completed')" size="xs" variant="outline">Complete</x-ui.button>
                                 </div>
-                                @if ($front)
-                                    <details wire:ignore>
-                                        <summary class="cursor-pointer text-brand-500">Reschedule</summary>
-                                        <form method="POST" action="{{ route('appointments.update', $appointment) }}" class="mt-2 flex w-80 max-w-full flex-col gap-2">
-                                            @csrf @method('PATCH')
-                                            <input type="hidden" name="dentist_id" value="{{ $appointment->dentist_id }}">
-                                            <x-clinic.slot-picker dentist-field="dentist_id" :service-id="$appointment->service_id" :ignore="$appointment->id" name="starts_at" />
-                                            <x-ui.button type="submit" size="sm">Save</x-ui.button>
-                                        </form>
-                                    </details>
+                                @if (in_array(auth()->user()->role, ['admin', 'receptionist'], true) && $appointment->status !== 'checked_in')
+                                    <x-ui.button type="button" size="xs" variant="outline" wire:click="rewind({{ $appointment->id }})"
+                                                 wire:confirm="Cancel this appointment and move it back to booking requests?">Rewind</x-ui.button>
                                 @endif
                             </div>
                         @endif
