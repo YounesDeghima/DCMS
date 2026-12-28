@@ -1,7 +1,11 @@
 <?php
 
 use App\Models\Patient;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -105,7 +109,7 @@ new class extends Component {
         $patient = Patient::findOrFail($id);
         $this->editingId = $patient->id;
         $this->form = $patient->only(['first_name', 'last_name', 'gender', 'phone_number', 'email', 'address', 'allergies', 'medical_notes']);
-        $this->form['birth_date'] = $patient->birth_date->format('Y-m-d');
+        $this->form['birth_date'] = $patient->birth_date?->format('Y-m-d') ?? '';
         $this->showForm = true;
     }
 
@@ -132,10 +136,40 @@ new class extends Component {
         if ($this->editingId) {
             Patient::findOrFail($this->editingId)->update($data);
         } else {
-            Patient::create($data + ['user_id' => Auth::id()]);
+            Patient::create($data + ['created_by' => Auth::id()]);
         }
 
         $this->showForm = false;
+        unset($this->patients);
+    }
+
+    public function invite(int $id): void
+    {
+        abort_unless($this->canEdit(), 403);
+        $patient = Patient::findOrFail($id);
+
+        if ($patient->user_id || ! $patient->email) {
+            return;
+        }
+
+        $user = User::where('email', $patient->email)->first();
+
+        if (! $user) {
+            $user = new User();
+            $user->forceFill([
+                'name' => "{$patient->first_name} {$patient->last_name}",
+                'email' => $patient->email,
+                'role' => 'patient',
+                'password' => Hash::make(Str::random(40)),
+            ])->save();
+
+            rescue(fn () => Password::sendResetLink(['email' => $user->email]));
+        }
+
+        if ($user->role === 'patient') {
+            $patient->forceFill(['user_id' => $user->id])->save();
+        }
+
         unset($this->patients);
     }
 
@@ -282,6 +316,11 @@ new class extends Component {
                     <td class="px-4 py-3 whitespace-nowrap">
                         @if ($this->canEdit())
                             <button type="button" wire:click="edit({{ $patient->id }})" class="me-3 font-medium text-brand-500">Edit</button>
+                        @endif
+                        @if ($this->canEdit() && ! $patient->user_id && $patient->email)
+                            <button type="button" wire:click="invite({{ $patient->id }})"
+                                    wire:confirm="Give {{ $patient->email }} access to this patient?"
+                                    class="me-3 font-medium text-brand-500">Invite</button>
                         @endif
                         @if (auth()->user()->role === 'admin')
                             <button type="button" wire:click="delete({{ $patient->id }})"

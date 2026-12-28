@@ -9,6 +9,9 @@ use App\Services\Schedule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -95,8 +98,16 @@ new class extends Component {
             return collect();
         }
 
-        return Patient::where('email', $this->selected->email)
-            ->when($this->selected->email, fn ($q, $email) => $q->orWhere('email', $email))
+        $email = $this->selected->email;
+        $phone = $this->selected->phone_number;
+
+        if (! $email && ! $phone) {
+            return collect();
+        }
+
+        return Patient::where(fn ($q) => $q
+            ->when($email, fn ($q) => $q->orWhere('email', $email))
+            ->when($phone, fn ($q) => $q->orWhere('phone_number', $phone)))
             ->get();
     }
 
@@ -172,7 +183,40 @@ new class extends Component {
 
     private function emailPatient(BookingRequest $booking): ?Patient
     {
-        return $booking->email ? Patient::where('email', $booking->email)->oldest('id')->first() : null;
+        // Same first name too, so a child's booking doesn't preselect the parent
+        return $booking->email
+            ? Patient::where('email', $booking->email)->where('first_name', $booking->first_name)->oldest('id')->first()
+            : null;
+    }
+
+    // Links the record to the account with the booking email, creating the account if needed
+    private function linkAccount(Patient $patient, BookingRequest $booking): void
+    {
+        if (! $booking->email || User::whereKey($patient->user_id)->where('role', 'patient')->exists()) {
+            return;
+        }
+
+        $user = User::where('email', $booking->email)->first();
+
+        if (! $user) {
+            $user = new User();
+            $user->forceFill([
+                'first_name' => $booking->first_name,
+                'last_name' => $booking->last_name,
+                'phone_number' => $booking->phone_number,
+                'email' => $booking->email,
+                'role' => 'patient',
+                'password' => Hash::make(Str::random(40)),
+            ])->saveQuietly(); // Skips ensurePatientRecord(): the patient is linked below
+
+            // Sent only once the approval is saved. A mail error is logged, not shown.
+            DB::afterCommit(fn () => rescue(fn () => Password::sendResetLink(['email' => $user->email])));
+        }
+
+        // Never link a staff account, or a second record to one account
+        if ($user->role === 'patient' && $user->patient()->doesntExist()) {
+            $patient->forceFill(['user_id' => $user->id])->save();
+        }
     }
 
     public function close(): void
@@ -191,7 +235,7 @@ new class extends Component {
             'dentist_id' => 'required|exists:dentists,id',
             'day' => 'required|date',
             'hour' => 'required|date_format:H:i',
-            'patient_id' => ['nullable', Rule::in($this->matches->pluck('id')->all())],
+            'patient_id' => ['nullable', Rule::in([...$this->matches->pluck('id')->all(), 'unlinked'])],
         ]);
 
         DB::transaction(function () use ($booking, $schedule) {
@@ -201,14 +245,21 @@ new class extends Component {
             $service = Service::findOrFail($booking->service_id);
             $end = $schedule->ensureFree(Dentist::findOrFail($this->dentist_id), $start, $service->duration);
 
-            // Chosen patient, else one with the same email, else a new one
-            $patient = $this->patient_id
-                ? Patient::findOrFail($this->patient_id)
-                : $this->emailPatient($booking) ?? Patient::create(array_filter(
-                $booking->only(['first_name', 'last_name', 'phone_number', 'email'])
-                // Link to the booker's account, if one has this email
-                + ['user_id' => $booking->email ? User::where('email', $booking->email)->value('id') : null]
-            ));
+            // The patient staff picked, otherwise a new record
+            if ($this->patient_id && $this->patient_id !== 'unlinked') {
+                $patient = Patient::findOrFail($this->patient_id);
+            } else {
+                $patient = Patient::create(
+                    array_filter($booking->only(['first_name', 'last_name', 'phone_number', 'email']))
+                    // These columns don't accept NULL
+                    + ['allergies' => '', 'medical_notes' => '', 'created_by' => Auth::id()]
+                );
+            }
+
+            // "No account" leaves user_id empty
+            if ($this->patient_id !== 'unlinked') {
+                $this->linkAccount($patient, $booking);
+            }
 
             $appointment = $patient->appointments()->create([
                 'dentist_id' => $this->dentist_id, 'service_id' => $service->id,
@@ -302,7 +353,7 @@ new class extends Component {
 
                 <p>
                     Call <a class="text-brand-500" href="tel:{{ $booking->phone_number }}">{{ $booking->phone_number }}</a>
-                    Or email <a class="text-brand-500" href="email:{{ $booking->email }}">{{ $booking->email }}</a>
+                    Or email <a class="text-brand-500" href="mailto:{{ $booking->email }}">{{ $booking->email }}</a>
                     · {{ $booking->service->name }} ({{ $booking->service->duration }} min)<br>
                     Wants {{ $booking->preferred_date->format('D d M Y') }} at {{ substr((string) $booking->preferred_time, 0, 5) }}
                     with {{ $booking->requestedDentist?->name ?? 'the first available dentist' }}
@@ -344,9 +395,12 @@ new class extends Component {
                     </label>
                     <label class="flex flex-col gap-1">Patient record
                         <select wire:model="patient_id" class="{{ $input }}">
-                            @unless ($this->matches->contains('email', $booking->email) && $booking->email)
-                                <option value="">Create a new patient</option>
-                            @endunless
+                            @if ($booking->email)
+                                <option value="">New patient, linked to {{ $booking->email }}</option>
+                                <option value="unlinked">New patient, no account</option>
+                            @else
+                                <option value="">New patient (no email to link)</option>
+                            @endif
                             @foreach ($this->matches as $patient)
                                 <option value="{{ $patient->id }}">{{ $patient->full_name }} ({{ $booking->email && strcasecmp($patient->email, $booking->email) === 0 ? 'same email' : 'same phone' }})</option>
                             @endforeach

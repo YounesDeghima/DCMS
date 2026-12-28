@@ -23,7 +23,12 @@ new class extends Component {
 
     public function boot(): void
     {
-        abort_unless(in_array(Auth::user()?->role, ['admin', 'dentist', 'receptionist', 'assistant'], true), 403);
+        abort_unless(in_array(Auth::user()?->role, ['admin', 'dentist', 'receptionist', 'assistant', 'patient'], true), 403);
+    }
+
+    private function isPatient(): bool
+    {
+        return Auth::user()->role === 'patient';
     }
 
     public function mount(): void
@@ -56,8 +61,10 @@ new class extends Component {
     {
         return Appointment::with(['patient', 'service', 'dentist'])
             ->when(Auth::user()->role === 'dentist', fn ($q) => $q->whereRelation('dentist', 'user_id', Auth::id()))
+            // Patients only ever get their own upcoming appointments, whatever the URL says
+            ->when($this->isPatient(), fn ($q) => $q->whereRelation('patient', 'account_id', Auth::id()))
             ->when(
-                $this->view === 'upcoming',
+                $this->isPatient() || $this->view === 'upcoming',
                 fn ($q) => $q->where('starts_at', '>=', now()),
                 fn ($q) => $q->whereDate('starts_at', $this->day),
             )
@@ -69,12 +76,19 @@ new class extends Component {
         abort_unless(in_array($status, ['checked_in', 'no_show', 'cancelled', 'completed'], true), 422);
 
         $role = Auth::user()->role;
+        // Patients can only cancel
+        abort_if($role === 'patient' && $status !== 'cancelled', 403);
         // Dentists can only complete appointments
         abort_if($role === 'dentist' && $status !== 'completed', 403);
 
         DB::transaction(function () use ($id, $status, $role) {
             $appointment = Appointment::query()
                 ->when($role === 'dentist', fn ($q) => $q->whereRelation('dentist', 'user_id', Auth::id()))
+                // Patients: only their own, not started and not checked in
+                ->when($role === 'patient', fn ($q) => $q
+                    ->whereRelation('patient', 'account_id', Auth::id())
+                    ->where('starts_at', '>', now())
+                    ->where('status', '!=', 'checked_in'))
                 ->whereIn('status', ['confirmed', 'checked_in', 'pending'])
                 ->lockForUpdate()
                 ->findOrFail($id);
@@ -176,67 +190,79 @@ new class extends Component {
 ?>
 
 @php
-    $upcoming = $view === 'upcoming';
-    $front = auth()->user()->role !== 'dentist';
+    $isPatient = auth()->user()->role === 'patient';
+    $upcoming = $isPatient || $view === 'upcoming';
+    $front = ! $isPatient && auth()->user()->role !== 'dentist';
 @endphp
 
 <div>
     <x-ui.card>
         <div class="flex flex-wrap items-center justify-between gap-3">
             <x-ui.card.title class="mb-0">{{ $title }} · {{ $upcoming ? 'Upcoming' : $this->day->format('D d M Y') }}</x-ui.card.title>
-            <div class="flex items-center gap-2">
-                <div class="w-44">
-                    <x-main.forms.form-elements.default-inputs.date-picker-input wire:model.live="date" aria-label="Day" />
-                </div>
+            @unless ($isPatient)
+                <div class="flex items-center gap-2">
+                    <div class="w-44">
+                        <x-main.forms.form-elements.default-inputs.date-picker-input wire:model.live="date" aria-label="Day" />
+                    </div>
 
-                <button type="button" class="text-sm text-brand-500" wire:click="toggleView">{{ $upcoming ? 'Today' : 'All upcoming' }}</button>
-            </div>
+                    <button type="button" class="text-sm text-brand-500" wire:click="toggleView">{{ $upcoming ? 'Today' : 'All upcoming' }}</button>
+                </div>
+            @endunless
         </div>
         @php($select = 'h-11 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90')
 
-        <div class="my-4 flex flex-wrap gap-3">
-            <select wire:model.live="time" aria-label="Time" class="{{ $select }}">
-                <option value="">Any time</option>
-                <option value="morning">Morning</option>
-                <option value="afternoon">Afternoon</option>
-            </select>
+        @unless ($isPatient)
+            <div class="my-4 flex flex-wrap gap-3">
+                <select wire:model.live="time" aria-label="Time" class="{{ $select }}">
+                    <option value="">Any time</option>
+                    <option value="morning">Morning</option>
+                    <option value="afternoon">Afternoon</option>
+                </select>
 
-            <input type="search" wire:model.live.debounce.300ms="patient" placeholder="Search patient" aria-label="Patient" class="{{ $select }}">
+                <input type="search" wire:model.live.debounce.300ms="patient" placeholder="Search patient" aria-label="Patient" class="{{ $select }}">
 
-            <select wire:model.live="service" aria-label="For" class="{{ $select }}">
-                <option value="">All services</option>
-                @foreach ($this->appointments->pluck('service')->unique('id')->sortBy('name') as $option)
-                    <option value="{{ $option->id }}">{{ $option->name }}</option>
-                @endforeach
-            </select>
+                <select wire:model.live="service" aria-label="For" class="{{ $select }}">
+                    <option value="">All services</option>
+                    @foreach ($this->appointments->pluck('service')->unique('id')->sortBy('name') as $option)
+                        <option value="{{ $option->id }}">{{ $option->name }}</option>
+                    @endforeach
+                </select>
 
-            <select wire:model.live="dentist" aria-label="Dentist" class="{{ $select }}">
-                <option value="">All dentists</option>
-                @foreach ($this->appointments->pluck('dentist')->unique('id')->sortBy('name') as $option)
-                    <option value="{{ $option->id }}">{{ $option->name }}</option>
-                @endforeach
-            </select>
+                <select wire:model.live="dentist" aria-label="Dentist" class="{{ $select }}">
+                    <option value="">All dentists</option>
+                    @foreach ($this->appointments->pluck('dentist')->unique('id')->sortBy('name') as $option)
+                        <option value="{{ $option->id }}">{{ $option->name }}</option>
+                    @endforeach
+                </select>
 
-            <select wire:model.live="status" aria-label="Status" class="{{ $select }}">
-                <option value="">All statuses</option>
-                @foreach (['pending', 'confirmed', 'checked_in', 'completed', 'no_show', 'cancelled'] as $option)
-                    <option value="{{ $option }}">{{ ucfirst(str_replace('_', ' ', $option)) }}</option>
-                @endforeach
-            </select>
+                <select wire:model.live="status" aria-label="Status" class="{{ $select }}">
+                    <option value="">All statuses</option>
+                    @foreach (['pending', 'confirmed', 'checked_in', 'completed', 'no_show', 'cancelled'] as $option)
+                        <option value="{{ $option }}">{{ ucfirst(str_replace('_', ' ', $option)) }}</option>
+                    @endforeach
+                </select>
 
-            <x-ui.button type="button" variant="outline" wire:click="clearFilters">Clear</x-ui.button>
-        </div>
+                <x-ui.button type="button" variant="outline" wire:click="clearFilters">Clear</x-ui.button>
+            </div>
+        @endunless
         <x-ui.table>
-            <x-slot:head><th>Time</th><th>Patient</th><th>For</th><th>Dentist</th><th>Status</th><th>Actions</th></x-slot:head>
+            <x-slot:head><th>Time</th>@unless ($isPatient)<th>Patient</th>@endunless<th>For</th><th>Dentist</th><th>Status</th><th>Actions</th></x-slot:head>
             @forelse ($this->filtered as $appointment)
                 <tr wire:key="appointment-{{ $appointment->id }}-{{ $appointment->status }}-{{ $appointment->starts_at->timestamp }}">
                     <td dir="ltr">@if ($upcoming){{ $appointment->starts_at->format('D d M') }} · @endif{{ $appointment->starts_at->format('H:i') }}–{{ $appointment->ends_at->format('H:i') }}</td>
-                    <td><a class="font-medium text-brand-500" href="{{ route('patients.show', $appointment->patient) }}">{{ $appointment->patient->full_name }}</a></td>
+                    @unless ($isPatient)
+                        <td><a class="font-medium text-brand-500" href="{{ route('patients.show', $appointment->patient) }}">{{ $appointment->patient->full_name }}</a></td>
+                    @endunless
                     <td>{{ $appointment->service->name }}</td>
                     <td>{{ $appointment->dentist->name }}</td>
                     <td><x-clinic.status :status="$appointment->status" /></td>
                     <td>
-                        @if (in_array($appointment->status, ['confirmed', 'checked_in', 'pending']))
+                        @if ($isPatient)
+                            @if (in_array($appointment->status, ['confirmed', 'pending']))
+                                <x-ui.button type="button" size="xs" variant="outline" wire:click="setStatus({{ $appointment->id }}, 'cancelled')"
+                                             wire:confirm="Cancel this appointment?">Cancel</x-ui.button>
+                            @endif
+                        @elseif (in_array($appointment->status, ['confirmed', 'checked_in', 'pending']))
                             <div class="flex flex-wrap gap-2">
                                 <div class="flex gap-2">
                                     @if ($front && $appointment->status !== 'checked_in')
@@ -255,7 +281,7 @@ new class extends Component {
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="6">No appointments match.</td></tr>
+                <tr><td colspan="{{ $isPatient ? 5 : 6 }}">{{ $isPatient ? 'No upcoming appointments.' : 'No appointments match.' }}</td></tr>
             @endforelse
         </x-ui.table>
     </x-ui.card>

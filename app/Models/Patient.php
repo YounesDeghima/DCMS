@@ -19,6 +19,7 @@ class Patient extends Model
         'allergies',
         'medical_notes',
         'email',
+        'account_id',
     ];
 
     protected function casts(): array
