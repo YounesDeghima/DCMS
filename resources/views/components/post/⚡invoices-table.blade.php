@@ -35,12 +35,14 @@ new class extends Component {
         $query = Invoice::query()
             ->with(['patient', 'payments', 'treatments.service'])
             ->when($this->status !== 'all', fn ($q) => $q->where('status', $this->status))
-            ->when(trim($this->search) !== '', fn ($q) => $q->whereHas('patient', fn ($p) => $this->searchName($p)));
+            ->when(trim($this->search) !== '', fn ($q) => $q->whereHas('patient', fn ($p) => $this->searchName($p)))
+        ->orderBy('issued_at','desc');
 
         $direction = $this->direction();
 
         match ($this->sortColumn) {
             'patient' => $query->orderBy(Patient::select('last_name')->whereColumn('patients.id', 'invoices.patient_id'), $direction),
+            'issued_at'=>$query->orderBy('issued_at',$direction),
             'total' => $query->orderBy('total', $direction),
             'left' => $query->orderByRaw("total - (select coalesce(sum(amount), 0) from payments where payments.invoice_id = invoices.id) $direction"),
             'status' => $query->orderBy('status', $direction),
@@ -122,6 +124,7 @@ new class extends Component {
             <thead class="border-b border-gray-100 text-xs text-gray-500 dark:border-white/5 dark:text-gray-400">
             <tr>
                 <x-post.sort-th column="id" :current="$sortColumn" :direction="$sortDirection">#</x-post.sort-th>
+                <x-post.sort-th column="issued_at" :current="$sortColumn" :direction="$sortDirection">Date</x-post.sort-th>
                 <x-post.sort-th column="patient" :current="$sortColumn" :direction="$sortDirection">Patient</x-post.sort-th>
                 <th class="px-4 py-3 text-start font-medium">Treatments</th>
                 <x-post.sort-th column="total" :current="$sortColumn" :direction="$sortDirection">Total</x-post.sort-th>
@@ -134,6 +137,7 @@ new class extends Component {
             @forelse ($this->invoices as $invoice)
                 <tr wire:key="invoice-{{ $invoice->id }}-{{ $invoice->status }}-{{ $invoice->balance }}">
                     <td class="px-4 py-3">{{ $invoice->id }}</td>
+                    <td class="px-4 py-3">{{ $invoice->issued_at}}</td>
                     <td class="px-4 py-3"><a class="text-brand-500" href="{{ route('patients.show', $invoice->patient) }}">{{ $invoice->patient->full_name }}</a></td>
                     <td class="px-4 py-3">{{ $invoice->treatments->map(fn ($t) => $t->service?->name)->join(', ') }}</td>
                     <td class="px-4 py-3 whitespace-nowrap">{{ number_format($invoice->total) }} {{ $da }}</td>

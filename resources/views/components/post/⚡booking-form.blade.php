@@ -10,6 +10,12 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
+use App\Models\User;
+use App\Notifications\NewBookingRequest;
+use Illuminate\Support\Facades\Notification;
+
+
+
 
 new class extends Component {
     public $services;
@@ -109,10 +115,16 @@ new class extends Component {
         $data['notes'] = $data['notes'] ?: null;
 
         // A double click must not create two requests
-        BookingRequest::firstOrCreate(
+        $booking = BookingRequest::firstOrCreate(
             collect($data)->only(['first_name', 'last_name', 'phone_number', 'service_id'])->all() + ['status' => 'pending'],
             $data
         );
+        if ($booking->wasRecentlyCreated) {
+            Notification::send(
+                User::whereIn('role', ['admin', 'receptionist'])->get(),
+                new NewBookingRequest($booking),
+            );
+        }
 
         $this->reset('requested_dentist_id', 'preferred_date', 'preferred_time', 'notes');
         $this->sent = true;
