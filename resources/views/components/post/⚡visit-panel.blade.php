@@ -21,6 +21,9 @@ new class extends Component {
     public string $day = '';
     public string $time = '';
     public string $treatment_id = '';
+    public string $appointment_id = '';
+    #[Locked]
+    public ?int $linkId = null;
 
     public function boot(): void
     {
@@ -76,6 +79,48 @@ new class extends Component {
 
     public function updatedDay(): void { $this->time = ''; }
     public function updatedServiceId(): void { $this->time = ''; }
+
+    // My future appointments with this patient
+    #[Computed]
+    public function upcoming()
+    {
+        return $this->mine()->with('service')->where('starts_at', '>', now())
+            ->whereIn('status', ['confirmed', 'checked_in'])->orderBy('starts_at')->get();
+    }
+
+    public function plan(int $id, string $mode): void
+    {
+        $treatment = $this->own($id);
+        $this->show($mode === 'book' ? 'book' : 'link');
+        $this->linkId = $id;
+        $this->appointment_id = '';
+
+        if ($mode === 'book') {
+            $this->treatment_id = (string) $id;
+            $this->service_id = (string) $treatment->service_id;
+        }
+    }
+
+    // Moves the next session to another booked appointment
+    public function link(): void
+    {
+        $this->validate(['appointment_id' => ['required', Rule::in($this->upcoming->pluck('id')->all())]]);
+        $treatment = $this->own((int) $this->linkId);
+
+        DB::transaction(function () use ($treatment) {
+            $treatment->visits()->detach($this->upcoming->pluck('id')->all());
+            $treatment->visits()->attach($this->appointment_id);
+        });
+        $this->popup = '';
+        unset($this->treatments);
+    }
+
+    // Only the link goes, the appointment stays booked
+    public function unlink(int $id): void
+    {
+        $this->own($id)->visits()->detach($this->upcoming->pluck('id')->all());
+        unset($this->treatments);
+    }
 
     public function start(): void
     {
@@ -177,11 +222,12 @@ new class extends Component {
             $treatment?->visits()->attach($appointment);
         });
         $this->popup = '';
-        unset($this->visits, $this->treatments, $this->visit);
+        unset($this->visits, $this->treatments, $this->visit, $this->upcoming);
     }
 };
 ?>
 
+@php($nextOf = fn ($t) => $t->visits->whereIn('id', $this->upcoming->pluck('id'))->sortBy('starts_at')->first())
 @php($field = 'h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 dark:border-gray-700 dark:bg-gray-900')
 
 <x-ui.card class="text-sm text-gray-700 dark:text-gray-300">
@@ -209,6 +255,15 @@ new class extends Component {
     @if ($this->visit?->status === 'completed')
         <div class="space-y-3 rounded-lg border border-brand-500 p-4">
             <p class="font-medium">Visit finished. After the visit:</p>
+            @php($unfinished = $this->treatments->where('status', 'in_progress')->where('dentist_id', auth()->user()->dentist->id))
+            @if ($unfinished->isNotEmpty())
+                <x-ui.table>
+                    <x-slot:head><th>Unfinished treatment</th><th>Next session</th></x-slot:head>
+                    @foreach ($unfinished as $t)
+                        <tr wire:key="u-{{ $t->id }}"><td>{{ $t->service?->name }}</td><td><x-clinic.session-actions :id="$t->id" :next="$nextOf($t)" /></td></tr>
+                    @endforeach
+                </x-ui.table>
+            @endif
             <div class="flex flex-wrap gap-2">
                 <x-ui.button type="button" wire:click="show('book')">Book next appointment</x-ui.button>
                 <x-ui.button type="button" variant="outline" x-on:click="$dispatch('show-tab', 'notes'); $dispatch('open-popup', { popup: 'prescription' })">Write prescription</x-ui.button>
@@ -222,13 +277,18 @@ new class extends Component {
 
     <p class="font-medium">Treatments</p>
     <x-ui.table>
-        <x-slot:head><th>Treatment</th><th>Visits</th><th>Dentist</th><th>Status</th><th></th></x-slot:head>
+        <x-slot:head><th>Treatment</th><th>Visits</th><th>Dentist</th><th>Status</th><th>Next session</th><th></th></x-slot:head>
         @forelse ($this->treatments as $t)
             <tr wire:key="t-{{ $t->id }}">
                 <td>{{ $t->service?->name }} @if ($t->notes) <br><span class="text-gray-500">{{ $t->notes }}</span> @endif</td>
                 <td>{{ $t->visits->map(fn ($v) => $v->starts_at->format('d M'))->join(', ') }}</td>
                 <td>{{ $t->dentist->name }}</td>
                 <td><x-clinic.status :status="$t->status" /></td>
+                <td>
+                    @if ($t->status === 'in_progress' && $t->dentist_id === auth()->user()->dentist->id)
+                        <x-clinic.session-actions :id="$t->id" :next="$nextOf($t)" />
+                    @endif
+                </td>
                 <td>
                     @if ($t->status === 'in_progress' && $t->dentist_id === auth()->user()->dentist->id)
                         @if ($this->canAdd() && ! $t->visits->contains('id', $this->visit->id))
@@ -244,7 +304,7 @@ new class extends Component {
                 </td>
             </tr>
         @empty
-            <tr><td colspan="5">No treatments yet.</td></tr>
+            <tr><td colspan="6">No treatments yet.</td></tr>
         @endforelse
     </x-ui.table>
 
@@ -282,6 +342,21 @@ new class extends Component {
                 @endif
                 @if ($errors->any()) <p role="alert" class="text-red-500">{{ $errors->first() }}</p> @endif
                 <x-ui.button type="submit" wire:loading.attr="disabled">Save</x-ui.button>
+            </form>
+        </x-clinic.modal>
+    @elseif ($popup === 'link')
+        <x-clinic.modal title="Add to an existing appointment">
+            <form wire:submit="link" class="space-y-3">
+                @if ($this->upcoming->isEmpty())
+                    <p>This patient has no upcoming appointment with you. Use “Book new”.</p>
+                @else
+                    <select wire:model="appointment_id" aria-label="Appointment" class="{{ $field }}">
+                        <option value="">Choose an appointment</option>
+                        @foreach ($this->upcoming as $a) <option value="{{ $a->id }}">{{ $a->starts_at->format('d M Y H:i') }} · {{ $a->service->name }}</option> @endforeach
+                    </select>
+                    @error('appointment_id') <p role="alert" class="text-red-500">{{ $message }}</p> @enderror
+                    <x-ui.button type="submit">Save</x-ui.button>
+                @endif
             </form>
         </x-clinic.modal>
     @elseif ($popup === 'finish')
