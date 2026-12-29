@@ -45,4 +45,9 @@ class Dentist extends Model
     {
         return $this->hasMany(Prescription::class);
     }
+
+    public function getNameAttribute(): string
+    {
+        return 'Dr. '.$this->user->first_name.' '.$this->user->last_name;
+    }
 }

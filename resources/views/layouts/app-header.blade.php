@@ -70,7 +70,9 @@
                     <x-svg.moon x-show="$store.theme.resolvedTheme !== 'dark'" />
                 </x-ui.button>
 
-                <x-header.notification-dropdown />
+                @auth
+                    <livewire:post.notification-bell />
+                @endauth
             </div>
             <x-header.user-dropdown :user="auth()->user()"/>
         </div>

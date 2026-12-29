@@ -10,6 +10,7 @@
                 </a>
 
                 <nav class="hidden items-center gap-6 text-sm text-gray-600 md:flex dark:text-gray-400">
+                    <a href="#book" class="hover:text-brand-500">Book</a>
                     <a href="#services" class="hover:text-brand-500">Services</a>
                     <a href="#dentists" class="hover:text-brand-500">Dentists</a>
                     <a href="#hours" class="hover:text-brand-500">Opening hours</a>
@@ -45,11 +46,16 @@
                 </p>
 
                 <div class="mt-8 flex flex-wrap justify-center gap-3">
-                    @guest
-                        <x-ui.button as="a" size="lg" href="{{ route('signup') }}">Create an account</x-ui.button>
-                    @endguest
+                    <x-ui.button as="a" size="lg" href="#book">Book appointment</x-ui.button>
                     <x-ui.button as="a" variant="outline" size="lg" href="#services">View services</x-ui.button>
                 </div>
+            </section>
+
+            {{-- Booking --}}
+            <section id="book" class="scroll-mt-20 py-10">
+                <h2 class="text-heading-six mb-6 font-semibold text-gray-800 dark:text-white/90">Book an appointment</h2>
+
+                <livewire:post.booking-form :services="$services" :dentists="$dentists" :free-days="$freeDays" />
             </section>
 
             {{-- Services --}}
@@ -87,7 +93,8 @@
                                 <p class="font-medium text-gray-800 dark:text-white/90">
                                     Dr. {{ $dentist->user->first_name }} {{ $dentist->user->last_name }}
                                 </p>
-                                <p class="text-sm text-gray-500 dark:text-gray-400">{{ $dentist->specialty }}</p>
+                                <p class="text-sm text-gray-500 dark:text-gray-400">{{ str_replace('_', ' ', $dentist->specialty) }}</p>
+                                @if ($freeDays[$dentist->id]) <p class="text-sm text-brand-500">Free from {{ $freeDays[$dentist->id]->format('D d M') }}</p> @endif
                             </div>
                         </x-ui.card>
                     @empty

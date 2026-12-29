@@ -6,7 +6,12 @@ use App\Models\User;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\Event;
 
 
 class AppServiceProvider extends ServiceProvider
@@ -29,6 +34,10 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
+
+// inside boot()
+        Event::listen(Login::class, fn (Login $event) => $event->user->ensurePatientRecord());
+
         // Blade Component Aliases for main feature modules
         Blade::anonymousComponentPath(resource_path('views/components/main/dashboard'), 'dashboard');
         Blade::anonymousComponentPath(resource_path('views/components/main/dashboard/finance'), 'finance');
@@ -47,6 +56,11 @@ class AppServiceProvider extends ServiceProvider
         Blade::anonymousComponentPath(resource_path('views/components/main/pages/pricing-tables'), 'pricing');
         Blade::anonymousComponentPath(resource_path('views/components/main/pages/integrations'), 'integration');
 
+        // Time picker: staff load many days in a row, guests stay limited
+        RateLimiter::for('slots', fn (Request $request) => in_array($request->user()?->role, ['admin', 'dentist', 'receptionist'])
+            ? Limit::perMinute(600)->by('slots-user-'.$request->user()->id)
+            : Limit::perMinute(60)->by('slots-ip-'.$request->ip()));
+
         Gate::define('view-appointments', fn (User $user) =>
         in_array($user->role, ['admin', 'dentist', 'receptionist', 'assistant']));
 
@@ -56,4 +70,5 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('view-stock', fn (User $user) =>
         in_array($user->role, ['admin', 'assistant']));
     }
+
 }

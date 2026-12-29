@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Clinic\BookingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LogoutController;
@@ -9,10 +10,14 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SigninController;
 use App\Http\Controllers\SignupController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\PatientPortalController;
 
 // dashboard pages
 // public home page
 Route::get('/', HomeController::class)->name('home');
+
+Route::get('/slots', \App\Http\Controllers\Clinic\SlotController::class)->middleware('throttle:slots')->name('slots');
+require __DIR__.'/clinic.php';
 //sign in controller
 Route::middleware('guest')->group(function () {
     Route::get('/signin', function () {
@@ -53,7 +58,14 @@ Route::post('/profile',[ProfileController::class, 'update'])
 
 
 
+use App\Http\Controllers\PasswordResetController;
 
+Route::middleware('guest')->controller(PasswordResetController::class)->group(function () {
+    Route::get('forgot-password', 'request')->name('password.request');
+    Route::post('forgot-password', 'email')->middleware('throttle:5,1')->name('password.email');
+    Route::get('reset-password/{token}', 'reset')->name('password.reset');
+    Route::post('reset-password', 'update')->name('password.update');
+});
 
 
 
@@ -63,10 +75,6 @@ Route::middleware('auth')->group(function () {
     Route::put('/password', PasswordController::class)->name('password.change');
     Route::post('/account', [AccountController::class, 'delete'])->name('account.delete');
 
-    // calendar pages
-    Route::get('/calendar', function () {
-        return view('pages.calendar', ['title' => 'Calendar']);
-    })->name('calendar');
 
 // profile pages
     Route::get('/profile', function () {
@@ -100,6 +108,21 @@ Route::get('/stock', function () {
 Route::get('/stockLog', function () {
     return view('pages.employees.stock-log', ['title' => 'Stock log']);
 })->middleware(['auth', 'role:admin,receptionist'])->name('stock-log');
+
+
+
+
+Route::middleware(['auth', 'role:patient', 'cache.headers:no_store;private'])->group(function () {
+    Route::get('/my', fn () => view('pages.patient.home', ['title' => 'Home']))->name('patient.home');
+    Route::get('/my/appointments', fn () => view('pages.patient.appointments', ['title' => 'Appointments']))->name('patient.appointments');
+    Route::get('/my/billing', fn () => view('pages.patient.billing', ['title' => 'Billing']))->name('patient.billing');
+
+
+    Route::get('/my/files/{file}', [PatientPortalController::class, 'view'])->name('patient.files.view');
+    Route::get('/my/files/{file}/download', [PatientPortalController::class, 'download'])->name('patient.files.download');
+});
+
+
 
 
 // form pages

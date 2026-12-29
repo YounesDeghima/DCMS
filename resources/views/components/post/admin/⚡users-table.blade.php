@@ -1,12 +1,22 @@
 <?php
 
+use App\Models\Dentist;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 new class extends Component {
-    public const ROLES = ['admin', 'dentist', 'receptionist', 'guest'];
+    public const ROLES = ['admin', 'dentist', 'receptionist', 'guest','patient'];
+
+    // Preferred defaults for a new dentist
+    public const DEFAULT_SPECIALTY = 'general';
+    public const DEFAULT_COLOR = '#3b82f6';
+
+    // Redraws the rows so a refused change resets its dropdown
+    public int $refresh = 0;
 
     // Runs on every request, including Livewire updates
     public function boot(): void
@@ -27,11 +37,52 @@ new class extends Component {
         // no changing your own role
 
         $user = User::findOrFail($userId);
-        $user->role = $role;
-        $user->save();
+        $dentist = Dentist::where('user_id', $user->id)->first();
+
+        // Removing a dentist with records would break or erase patient history
+        if ($role !== 'dentist' && $dentist && ($dentist->appointments()->exists()
+                || $dentist->treatments()->exists() || $dentist->prescriptions()->exists())) {
+            $this->refresh++;
+            session()->flash('role-error', "{$user->last_name} has appointments, treatments or prescriptions, so their role wasn’t changed.");
+
+            return;
+        }
+
+        DB::transaction(function () use ($user, $role, $dentist) {
+            $user->role = $role;
+            $user->save();
+
+            if ($role === 'dentist') {
+                Dentist::firstOrCreate(
+                    ['user_id' => $user->id],
+                    [
+                        'specialty' => $this->dentistDefault('specialty', self::DEFAULT_SPECIALTY),
+                        'color' => $this->dentistDefault('color', self::DEFAULT_COLOR),
+                    ],
+                );
+            } elseif ($dentist) {
+                $dentist->workingHours()->delete();
+                $dentist->timeOff()->delete();
+                $dentist->delete();
+            }
+        });
 
         unset($this->users);
         session()->flash('role-status', "{$user->last_name} is now {$role}.");
+    }
+
+    // If the column is an ENUM that lacks the preferred value, use its first allowed one
+    private function dentistDefault(string $column, string $preferred): string
+    {
+        $type = collect(Schema::getColumns('dentists'))->firstWhere('name', $column)['type'] ?? '';
+
+        if (! str_starts_with($type, 'enum')) {
+            return $preferred;
+        }
+
+        preg_match_all("/'([^']*)'/", $type, $matches);
+
+        return in_array($preferred, $matches[1], true) ? $preferred : $matches[1][0];
     }
 };
 ?>
@@ -63,6 +114,10 @@ new class extends Component {
         <p role="status" class="mb-3 text-sm text-green-600">{{ session('role-status') }}</p>
     @endif
 
+    @if (session('role-error'))
+        <p role="alert" class="mb-3 text-sm text-red-500">{{ session('role-error') }}</p>
+    @endif
+
     <div class="overflow-x-auto">
         <table class="min-w-full">
             <thead class="border-b border-gray-100 dark:border-white/5">
@@ -77,15 +132,14 @@ new class extends Component {
             @foreach ($this->users as $user)
                 @php($current = $user->role ?? 'guest')
                 {{-- role is in the key so Alpine re-reads the row after a change --}}
-                <tr wire:key="user-{{ $user->id }}-{{ $current }}"
+                <tr wire:key="user-{{ $user->id }}-{{ $current }}-{{ $refresh }}"
                     x-show="(role === 'all' || role === @js($current))
                             && @js(mb_strtolower($user->last_name . ' ' . $user->email)).includes(search.trim().toLowerCase())">
                     <td class="px-4 py-3 font-medium text-gray-800 dark:text-white/90">
                         <span class="me-2 inline-block size-2 rounded-full"
                               :class="$store.online.ids.includes({{ $user->id }}) ? 'bg-green-500' : 'bg-gray-300'"></span>
-                        {{ $user->name }}
-                        {{ $user->last_name }}</td>
-                    <td class="px-4 py-3 font-medium text-gray-800 dark:text-white/90">{{ $user->first_name }}</td>
+                        <a class="text-brand-500 hover:underline" href="{{ route('users.show', $user) }}">{{ $user->name }} {{ $user->last_name }}</a></td>
+                    <td class="px-4 py-3 font-medium"><a class="text-brand-500 hover:underline" href="{{ route('users.show', $user) }}">{{ $user->first_name }}</a></td>
                     <td class="px-4 py-3 text-gray-500 dark:text-gray-400">{{ $user->email }}</td>
                     <td class="px-4 py-3">
                         @if ($user->id === auth()->id() || $user->id === 1)
