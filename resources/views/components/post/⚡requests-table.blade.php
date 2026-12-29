@@ -213,9 +213,12 @@ new class extends Component {
             DB::afterCommit(fn () => rescue(fn () => Password::sendResetLink(['email' => $user->email])));
         }
 
-        // Never link a staff account, or a second record to one account
-        if ($user->role === 'patient' && $user->patient()->doesntExist()) {
+        // Never link a staff account
+        if ($user->role === 'patient') {
             $patient->forceFill(['user_id' => $user->id])->save();
+
+            // Same email, same account
+            Patient::where('email', $user->email)->whereNull('user_id')->update(['user_id' => $user->id]);
         }
     }
 

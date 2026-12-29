@@ -64,13 +64,7 @@ class DemoSeeder extends Seeder
             $user->role = 'patient';
             $user->save();
 
-            return Patient::create([
-                'user_id' => $user->id, 'first_name' => $user->first_name, 'last_name' => $user->last_name,
-                'email' => $user->email, 'phone_number' => $user->phone_number,
-                'birth_date' => fake()->dateTimeBetween('-70 years', '-6 years'),
-                'gender' => fake()->randomElement(['Male', 'Female']), 'address' => 'Alger',
-                'allergies' => fake()->randomElement(['', '', 'Penicillin', 'Latex']), 'medical_notes' => '',
-            ]);
+
         });
 
         // 3 visits per dentist per open day, from 3 weeks ago to 1 week ahead, until about 60

@@ -11,7 +11,7 @@ class PasswordResetController extends Controller
     // "Forgot password" form
     public function request()
     {
-        return view('pages.auth.password');
+        return view('auth.password');
     }
 
     public function email(Request $request)
@@ -27,7 +27,7 @@ class PasswordResetController extends Controller
     // The page the email link opens
     public function reset(Request $request, string $token)
     {
-        return view('pages.auth.password', ['token' => $token, 'email' => $request->query('email')]);
+        return view('auth.password', ['token' => $token, 'email' => $request->query('email')]);
     }
 
     public function update(Request $request)

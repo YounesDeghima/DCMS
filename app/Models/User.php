@@ -39,6 +39,14 @@ class User extends Authenticatable
         return $this->hasOne(Patient::class);
     }
 
+    // Records this account may see: linked to it, or with its email
+    public function familyPatients()
+    {
+        return Patient::where(fn ($q) => $q
+            ->where('user_id', $this->id)
+            ->when($this->email, fn ($q) => $q->orWhere('email', $this->email)));
+    }
+
     public function dentist(): HasOne
     {
         return $this->hasOne(Dentist::class);
@@ -89,14 +97,8 @@ class User extends Authenticatable
             return;
         }
 
-        // Only a verified email may claim an existing record
-        $existing = $this->email_verified_at
-            ? Patient::where('email', $this->email)->whereNull('user_id')->first()
-            : null;
-
-        if ($existing) {
-            $existing->update(['user_id' => $this->id]);
-
+        // Link every existing record with this email
+        if (Patient::where('email', $this->email)->whereNull('user_id')->update(['user_id' => $this->id])) {
             return;
         }
 

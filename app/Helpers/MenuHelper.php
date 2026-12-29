@@ -58,7 +58,12 @@ class MenuHelper
                 $link('Billing', 'forms', '/billing'),
             ],
             'dentist' => [$dashboard, $link('Current patient', 'user-profile', '/current-patient'), $link('My day', 'task', '/schedule'), $link('My hours', 'calendar', '/my-hours'), $patients],
-            'patient' => [$link('My visits', 'calendar', '/my-visits')],
+            'patient' => [
+                $link('Home', 'dashboard', '/my'),
+                $link('Appointments', 'calendar', '/my/appointments'),
+                $link('Billing', 'forms', '/my/billing'),
+
+            ],
             default => [],
         };
 

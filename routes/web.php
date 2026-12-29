@@ -10,6 +10,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SigninController;
 use App\Http\Controllers\SignupController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\PatientPortalController;
 
 // dashboard pages
 // public home page
@@ -107,6 +108,21 @@ Route::get('/stock', function () {
 Route::get('/stockLog', function () {
     return view('pages.employees.stock-log', ['title' => 'Stock log']);
 })->middleware(['auth', 'role:admin,receptionist'])->name('stock-log');
+
+
+
+
+Route::middleware(['auth', 'role:patient', 'cache.headers:no_store;private'])->group(function () {
+    Route::get('/my', fn () => view('pages.patient.home', ['title' => 'Home']))->name('patient.home');
+    Route::get('/my/appointments', fn () => view('pages.patient.appointments', ['title' => 'Appointments']))->name('patient.appointments');
+    Route::get('/my/billing', fn () => view('pages.patient.billing', ['title' => 'Billing']))->name('patient.billing');
+
+
+    Route::get('/my/files/{file}', [PatientPortalController::class, 'view'])->name('patient.files.view');
+    Route::get('/my/files/{file}/download', [PatientPortalController::class, 'download'])->name('patient.files.download');
+});
+
+
 
 
 // form pages
