@@ -58,7 +58,7 @@ new class extends Component {
                 <p class="text-sm text-gray-500">Left to pay</p>
                 <p class="text-2xl font-semibold text-gray-800 dark:text-white/90">{{ number_format($owed, 2) }} {{ config('clinic.currency') }}</p>
                 <a class="text-sm text-brand-500" href="{{ route('patient.billing', ['patient' => $patient->id]) }}">See invoices</a>
-                <a class="block text-sm text-brand-500" href="{{ route('patient.files', ['patient' => $patient->id]) }}">See files</a>
+
             </x-ui.card>
 
             <x-ui.card>
