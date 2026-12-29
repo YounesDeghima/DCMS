@@ -1,16 +1,26 @@
 <?php
 
 use App\Models\Patient;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 new class extends Component {
+    use WithPagination;
+
     #[Locked]
     public ?int $editingId = null;
     public bool $showForm = false;
     public array $form = [];
+    public string $sort = 'name_asc';
+    public string $search = '';
+    public string $gender = 'all';
 
     public function boot(): void
     {
@@ -25,7 +35,62 @@ new class extends Component {
     #[Computed]
     public function patients()
     {
-        return Patient::orderBy('last_name')->orderBy('first_name')->get();
+        $direction = str_ends_with($this->sort, '_desc') ? 'desc' : 'asc';
+
+        $column = match (str_replace(['_asc', '_desc'], '', $this->sort)) {
+            'age' => 'birth_date',
+            'gender' => 'gender',
+            'phone' => 'phone_number',
+            'email' => 'email',
+            default => 'last_name',
+        };
+
+        // Ascending age means descending birth date
+        $columnDirection = $column === 'birth_date'
+            ? ($direction === 'asc' ? 'desc' : 'asc')
+            : $direction;
+
+        $nameDirection = $column === 'last_name' ? $direction : 'asc';
+
+        $query = Patient::query()
+            ->when($this->gender !== 'all', fn ($q) => $q->where('gender', $this->gender))
+            ->when(trim($this->search) !== '', function ($q) {
+                // Every typed word must match at least one column
+                foreach (preg_split('/\s+/', trim($this->search)) as $word) {
+                    $q->where(fn ($sub) => $sub
+                        ->where('first_name', 'like', "%{$word}%")
+                        ->orWhere('last_name', 'like', "%{$word}%")
+                        ->orWhere('phone_number', 'like', "%{$word}%")
+                        ->orWhere('email', 'like', "%{$word}%"));
+                }
+            })
+            ->orderBy($column, $columnDirection)
+            ->orderBy('last_name', $nameDirection)
+            ->orderBy('first_name', $nameDirection)
+            ->orderBy('id');
+
+        $patients = $query->paginate(15);
+
+        // e.g. after deleting the only patient on the last page
+        if ($patients->isEmpty() && $patients->currentPage() > 1) {
+            $this->setPage($patients->lastPage());
+            $patients = $query->paginate(15);
+        }
+
+        return $patients;
+    }
+
+    public function sortBy(string $column): void
+    {
+        $this->sort = $this->sort === "{$column}_asc" ? "{$column}_desc" : "{$column}_asc";
+        $this->resetPage();
+    }
+
+    public function updated(string $property): void
+    {
+        if (in_array($property, ['search', 'gender', 'sort'], true)) {
+            $this->resetPage();
+        }
     }
 
     public function create(): void
@@ -44,7 +109,7 @@ new class extends Component {
         $patient = Patient::findOrFail($id);
         $this->editingId = $patient->id;
         $this->form = $patient->only(['first_name', 'last_name', 'gender', 'phone_number', 'email', 'address', 'allergies', 'medical_notes']);
-        $this->form['birth_date'] = $patient->birth_date->format('Y-m-d');
+        $this->form['birth_date'] = $patient->birth_date?->format('Y-m-d') ?? '';
         $this->showForm = true;
     }
 
@@ -71,10 +136,40 @@ new class extends Component {
         if ($this->editingId) {
             Patient::findOrFail($this->editingId)->update($data);
         } else {
-            Patient::create($data + ['user_id' => Auth::id()]);
+            Patient::create($data + ['created_by' => Auth::id()]);
         }
 
         $this->showForm = false;
+        unset($this->patients);
+    }
+
+    public function invite(int $id): void
+    {
+        abort_unless($this->canEdit(), 403);
+        $patient = Patient::findOrFail($id);
+
+        if ($patient->user_id || ! $patient->email) {
+            return;
+        }
+
+        $user = User::where('email', $patient->email)->first();
+
+        if (! $user) {
+            $user = new User();
+            $user->forceFill([
+                'name' => "{$patient->first_name} {$patient->last_name}",
+                'email' => $patient->email,
+                'role' => 'patient',
+                'password' => Hash::make(Str::random(40)),
+            ])->save();
+
+            rescue(fn () => Password::sendResetLink(['email' => $user->email]));
+        }
+
+        if ($user->role === 'patient') {
+            $patient->forceFill(['user_id' => $user->id])->save();
+        }
+
         unset($this->patients);
     }
 
@@ -97,18 +192,30 @@ new class extends Component {
     ];
 @endphp
 
-<div x-data="{ gender: 'all', search: '' }"
-     class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
+<div class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
 
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex flex-col gap-3 sm:flex-row">
-            <input type="search" x-model="search" placeholder="Search name, phone or email" aria-label="Search patients" class="{{ $input }}">
+            <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search name, phone or email" aria-label="Search patients" class="{{ $input }}">
 
-            <select x-model="gender" aria-label="Filter by gender"
+            <select wire:model.live="gender" aria-label="Filter by gender"
                     class="h-11 rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden sm:w-40 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
                 <option value="all">All genders</option>
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
+            </select>
+
+            <select wire:model.live="sort" aria-label="Sort patients" class="{{ $input }} sm:w-52">
+                <option value="name_asc">Name (A to Z)</option>
+                <option value="name_desc">Name (Z to A)</option>
+                <option value="age_asc">Age (youngest first)</option>
+                <option value="age_desc">Age (oldest first)</option>
+                <option value="gender_asc">Gender (Female first)</option>
+                <option value="gender_desc">Gender (Male first)</option>
+                <option value="phone_asc">Phone (ascending)</option>
+                <option value="phone_desc">Phone (descending)</option>
+                <option value="email_asc">Email (A to Z)</option>
+                <option value="email_desc">Email (Z to A)</option>
             </select>
         </div>
 
@@ -186,24 +293,34 @@ new class extends Component {
         <table class="min-w-full text-sm">
             <thead class="border-b border-gray-100 text-xs text-gray-500 dark:border-white/5 dark:text-gray-400">
             <tr>
-                @foreach (['Name', 'Age', 'Gender', 'Phone', 'Email', 'Actions'] as $heading)
-                    <th class="px-4 py-3 text-start font-medium">{{ $heading }}</th>
+                @foreach (['name' => 'Name', 'age' => 'Age', 'gender' => 'Gender', 'phone' => 'Phone', 'email' => 'Email'] as $column => $heading)
+                    <th class="px-4 py-3 text-start font-medium"
+                        aria-sort="{{ $sort === "{$column}_asc" ? 'ascending' : ($sort === "{$column}_desc" ? 'descending' : 'none') }}">
+                        <button type="button" wire:click="sortBy('{{ $column }}')" class="inline-flex items-center gap-1 font-medium">
+                            {{ $heading }}
+                            <span aria-hidden="true">{{ $sort === "{$column}_asc" ? '▲' : ($sort === "{$column}_desc" ? '▼' : '↕') }}</span>
+                        </button>
+                    </th>
                 @endforeach
+                <th class="px-4 py-3 text-start font-medium">Actions</th>
             </tr>
             </thead>
             <tbody class="divide-y divide-gray-100 text-gray-600 dark:divide-white/5 dark:text-gray-400">
             @forelse ($this->patients as $patient)
-                <tr wire:key="patient-{{ $patient->id }}-{{ md5($patient->toJson()) }}"
-                    x-show="(gender === 'all' || gender === @js($patient->gender))
-                            && @js(mb_strtolower("$patient->first_name $patient->last_name $patient->phone_number $patient->email")).includes(search.trim().toLowerCase())">
-                    <td class="px-4 py-3 font-medium text-gray-800 dark:text-white/90">{{ $patient->first_name }} {{ $patient->last_name }}</td>
-                    <td class="px-4 py-3">{{ $patient->birth_date->age }}</td>
-                    <td class="px-4 py-3">{{ $patient->gender }}</td>
+                <tr wire:key="patient-{{ $patient->id }}-{{ md5($patient->toJson()) }}">
+                    <td class="px-4 py-3 font-medium text-gray-800 dark:text-white/90">@if (auth()->user()->role === 'assistant') {{ $patient->full_name }} @else <a class="text-brand-500" href="{{ route('patients.show', $patient) }}">{{ $patient->full_name }}</a> @endif</td>
+                    <td class="px-4 py-3">{{ $patient->birth_date?->age ?? '—' }}</td>
+                    <td class="px-4 py-3">{{ $patient->gender ?? '—' }}</td>
                     <td class="px-4 py-3">{{ $patient->phone_number }}</td>
                     <td class="px-4 py-3">{{ $patient->email }}</td>
                     <td class="px-4 py-3 whitespace-nowrap">
                         @if ($this->canEdit())
                             <button type="button" wire:click="edit({{ $patient->id }})" class="me-3 font-medium text-brand-500">Edit</button>
+                        @endif
+                        @if ($this->canEdit() && ! $patient->user_id && $patient->email)
+                            <button type="button" wire:click="invite({{ $patient->id }})"
+                                    wire:confirm="Give {{ $patient->email }} access to this patient?"
+                                    class="me-3 font-medium text-brand-500">Invite</button>
                         @endif
                         @if (auth()->user()->role === 'admin')
                             <button type="button" wire:click="delete({{ $patient->id }})"
@@ -213,9 +330,13 @@ new class extends Component {
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="px-4 py-8 text-center">No patients yet.</td></tr>
+                <tr><td colspan="6" class="px-4 py-8 text-center">{{ $search !== '' || $gender !== 'all' ? 'No matching patients.' : 'No patients yet.' }}</td></tr>
             @endforelse
             </tbody>
         </table>
+    </div>
+
+    <div class="mt-4">
+        {{ $this->patients->links() }}
     </div>
 </div>

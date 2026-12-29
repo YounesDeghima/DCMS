@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -10,7 +11,7 @@ use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
-    use Notifiable;
+    use HasFactory, Notifiable;
 
     public $timestamps = false;
 
@@ -38,6 +39,14 @@ class User extends Authenticatable
         return $this->hasOne(Patient::class);
     }
 
+    // Records this account may see: linked to it, or with its email
+    public function familyPatients()
+    {
+        return Patient::where(fn ($q) => $q
+            ->where('user_id', $this->id)
+            ->when($this->email, fn ($q) => $q->orWhere('email', $this->email)));
+    }
+
     public function dentist(): HasOne
     {
         return $this->hasOne(Dentist::class);
@@ -62,6 +71,7 @@ class User extends Authenticatable
         return match ($this->role) {
 
             'admin','dentist','receptionist'=>'dashboard',
+            'patient' => 'patient.home',
             default   => 'pending',
         };
     }
@@ -70,5 +80,34 @@ class User extends Authenticatable
         return Attribute::get(fn () => $this->avatar_path
             ? asset('storage/'.$this->avatar_path)
             : asset('assets/images/user/img.png'));
+    }
+    protected static function booted(): void
+    {
+        static::saved(function (User $user) {
+            if ($user->wasRecentlyCreated || $user->wasChanged('role')) {
+                $user->ensurePatientRecord();
+            }
+        });
+    }
+
+    public function ensurePatientRecord(): void
+    {
+
+        if ($this->role !== 'patient' || Patient::where('user_id', $this->id)->exists()) {
+            return;
+        }
+
+        // Link every existing record with this email
+        if (Patient::where('email', $this->email)->whereNull('user_id')->update(['user_id' => $this->id])) {
+            return;
+        }
+
+        Patient::create([
+            'user_id' => $this->id,
+            'first_name' => $this->first_name,
+            'last_name' => $this->last_name,
+            'email' => $this->email,
+            'phone_number' => $this->phone_number ?? '',
+        ]);
     }
 }

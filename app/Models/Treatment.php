@@ -17,12 +17,16 @@ class Treatment extends Model
         'notes',
         'price',
         'preformed_at',
+        'status',
+        'is_urgent',
+        'invoice_id',
     ];
 
     protected function casts(): array
     {
         return [
             'price' => 'integer',
+            'is_urgent' => 'boolean',
             'preformed_at' => 'datetime',
         ];
     }
@@ -45,5 +49,15 @@ class Treatment extends Model
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class);
+    }
+
+    public function visits(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Appointment::class)->orderBy('starts_at');
+    }
+
+    public function invoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class);
     }
 }

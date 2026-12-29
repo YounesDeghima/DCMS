@@ -19,6 +19,7 @@ class Patient extends Model
         'allergies',
         'medical_notes',
         'email',
+        'account_id',
     ];
 
     protected function casts(): array
@@ -51,5 +52,15 @@ class Patient extends Model
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);
+    }
+
+    public function files(): HasMany
+    {
+        return $this->hasMany(PatientFile::class);
+    }
+
+    public function getFullNameAttribute(): string
+    {
+        return $this->first_name.' '.$this->last_name;
     }
 }

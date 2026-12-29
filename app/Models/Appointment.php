@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Observers\AppointmentObserver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 
+#[ObservedBy(AppointmentObserver::class)]
 class Appointment extends Model
 {
     public $timestamps = false;
@@ -58,5 +61,10 @@ class Appointment extends Model
     public function prescriptions(): HasMany
     {
         return $this->hasMany(Prescription::class);
+    }
+
+    public function linkedTreatments(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Treatment::class);
     }
 }
