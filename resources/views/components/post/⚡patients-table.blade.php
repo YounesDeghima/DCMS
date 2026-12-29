@@ -123,7 +123,7 @@ new class extends Component {
             'form.birth_date' => ['required', 'date', 'before_or_equal:today'],
             'form.gender' => ['required', 'in:Male,Female'],
             'form.phone_number' => ['required', 'regex:/^\+?[0-9]{9,15}$/'],
-            'form.email' => ['required', 'email', 'max:255'],
+            'form.email' => ['nullable', 'email', 'max:255'],
             'form.address' => ['required', 'string', 'max:255'],
             'form.allergies' => ['nullable', 'string', 'max:255'],
             'form.medical_notes' => ['nullable', 'string', 'max:255'],
@@ -266,17 +266,13 @@ new class extends Component {
 
                     <x-ui.field class="gap-1.5">
                         <x-ui.field.label for="gender">Gender</x-ui.field.label>
-                        <div wire:ignore wire:key="gender-{{ $editingId ?? 'new' }}">
-                            <x-ui.select :default-value="$form['gender'] ?? ''" x-on:change="$wire.form.gender = $event.detail.value">
-                                <x-ui.select.trigger id="gender">
-                                    <x-ui.select.value placeholder="Select gender" />
-                                </x-ui.select.trigger>
-                                <x-ui.select.content class="z-[1000000]">
-                                    <x-ui.select.item value="Male">Male</x-ui.select.item>
-                                    <x-ui.select.item value="Female">Female</x-ui.select.item>
-                                </x-ui.select.content>
-                            </x-ui.select>
-                        </div>
+
+                        <select id="gender" wire:model="form.gender" class="{{ $input }} h-11">
+                            <option value="">Select gender</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                        </select>
+
                         @error('form.gender') <p class="text-sm text-red-500">{{ $message }}</p> @enderror
                     </x-ui.field>
 

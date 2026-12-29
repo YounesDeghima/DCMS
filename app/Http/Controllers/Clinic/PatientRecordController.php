@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Password;
 
 class PatientRecordController extends Controller
 {
@@ -134,16 +135,21 @@ class PatientRecordController extends Controller
         $password = Str::password(10, symbols: false);
 
         DB::transaction(function () use ($patient, $data, $password) {
-            $user = User::withoutEvents(function () use ($patient,$data, $password) {
+            User::withoutEvents(function () use ($patient, $data, $password) {
                 $user = new User($data + [
-                    'first_name' => $patient->first_name, 'last_name' => $patient->last_name,
-                    'phone_number' => $patient->phone_number, 'password' => $password,
-                ]);
+                        'first_name' => $patient->first_name, 'last_name' => $patient->last_name,
+                        'phone_number' => $patient->phone_number, 'password' => $password,
+                    ]);
                 $user->role = 'patient';
                 $user->save();
                 $patient->update(['user_id' => $user->id, 'email' => $data['email']]);
-            });});
+            });
+        });
 
-        return back()->with('status', "Account created. Temporary password (shown once): $password");
+        $status = Password::sendResetLink(['email' => $data['email']]);
+
+        return back()->with('status', $status === Password::RESET_LINK_SENT
+            ? "Account created. A password link was sent to {$data['email']}."
+            : "Account created, but no email was sent. Temporary password: $password");
     }
 }
