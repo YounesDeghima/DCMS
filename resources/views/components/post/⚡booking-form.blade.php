@@ -33,15 +33,40 @@ new class extends Component {
     public string $notes = '';
     public string $website = ''; // only bots fill this in
     public bool $sent = false;
+    public string $patient_id = ''; // '' = myself
+
+    #[Computed]
+    public function family()
+    {
+        $user = Auth::user();
+
+        // Everyone on this account except the account holder
+        return $user?->role === 'patient'
+            ? $user->familyPatients()->get()
+            : collect();
+    }
+
+    private function fillPerson(): void
+    {
+        $user = Auth::user();
+        $person = $this->family->firstWhere('id', (int) $this->patient_id); // only own family
+        $this->patient_id = (string) ($person?->id ?? '');
+
+        $this->first_name = $person?->first_name ?? $user?->first_name ?? '';
+        $this->last_name = $person?->last_name ?? $user?->last_name ?? '';
+        // A child without email or phone uses the account's
+        $this->email = $person?->email ?: ($user?->email ?? '');
+        $this->phone_number = $person?->phone_number ?: ($user?->phone_number ?? '');
+        $this->resetValidation();
+    }
 
     public function mount(): void
     {
-        $user = Auth::user(); // null for guests
 
-        $this->first_name = $user?->first_name ?? '';
-        $this->last_name = $user?->last_name ?? '';
-        $this->email = $user?->email ?? '';
-        $this->phone_number = $user?->phone_number ?? '';
+        $this->patient_id = (string) request()->query('patient', '');
+
+        $this->fillPerson();
+
         $this->service_id = (string) ($this->services->first()?->id ?? '');
     }
 
@@ -50,6 +75,9 @@ new class extends Component {
         // The old time may not exist for the new choice
         if (in_array($property, ['service_id', 'requested_dentist_id', 'preferred_date'], true)) {
             $this->preferred_time = '';
+        }
+        if ($property === 'patient_id') {
+            $this->fillPerson();
         }
         $this->sent = false;
     }
@@ -140,6 +168,17 @@ new class extends Component {
 
     <form wire:submit="submit" class="grid gap-4 sm:grid-cols-2" novalidate>
         <input type="text" wire:model="website" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+        @if ($this->family->isNotEmpty())
+            <x-clinic.field label="Who is it for?" class="sm:col-span-2">
+                <x-ui.native-select wire:model.live="patient_id">
+
+                    @foreach ($this->family as $person)
+                        <option value="{{ $person->id }}">{{ $person->full_name }}</option>
+                    @endforeach
+                </x-ui.native-select>
+            </x-clinic.field>
+        @endif
 
         @foreach ([
             'first_name' => ['First name', 'text', 'given-name'],

@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AccountLinkRequest;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class SignupController extends Controller
 {
@@ -29,12 +31,25 @@ class SignupController extends Controller
         // always store it as 0XXXXXXXXX
         $data['phone_number'] = '0'.ltrim($data['phone_number'], '0');
 
-        $user = User::create($data);   // password is hashed, role is "patient"
+        $user = DB::transaction(function () use ($data) {
+            // No patient record yet: reception decides
+            $user = User::withoutEvents(fn () => User::create($data));
+
+            AccountLinkRequest::create([
+                'user_id'      => $user->id,
+                'type'         => 'existing',
+                'first_name'   => $data['first_name'],
+                'last_name'    => $data['last_name'],
+                'phone_number' => $data['phone_number'],
+            ]);
+
+            return $user;
+        });
 
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('pending');   // temporary page for patients
+        return redirect()->route('pending');   // waits for reception
     }
 
     /**

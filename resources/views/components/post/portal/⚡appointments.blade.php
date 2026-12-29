@@ -23,6 +23,10 @@ new class extends Component {
 <div class="space-y-4 text-gray-700 dark:text-gray-300">
     <h1 class="text-2xl font-semibold text-gray-800 dark:text-white/90">Upcoming appointments</h1>
 
+    <x-ui.button as="a" size="sm" href="{{ route('patient.book', ['patient' => $this->selected?->id]) }}">
+        Book appointment
+    </x-ui.button>
+
     <x-clinic.person-tabs :patients="$this->patients" :active="$this->selected?->id" :all="true" />
 
     @forelse ($this->selected ? [$this->selected] : $this->patients as $person)

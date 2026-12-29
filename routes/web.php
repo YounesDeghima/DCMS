@@ -40,7 +40,9 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
 Route::get('/pending', function () {
     $user = auth()->user();
 
-    if ($user->homeRoute() !== 'pending') {
+    $waiting = \App\Models\AccountLinkRequest::where('user_id', $user->id)->where('status', 'pending')->exists();
+
+    if ($user->homeRoute() !== 'pending' && ! $waiting) {
         return redirect()->route($user->homeRoute());
     }
 
@@ -123,7 +125,12 @@ Route::middleware(['auth', 'role:patient', 'cache.headers:no_store;private'])->g
 });
 
 
+Route::get('/my/book', function () {
+    // Same services, dentists and free days the public page used
+    $data = app()->call([app(\App\Http\Controllers\HomeController::class), '__invoke'])->getData();
 
+    return view('pages.patient.book', ['title' => 'Book appointment'] + $data);
+})->name('patient.book');
 
 // form pages
 Route::get('/form-elements', function () {

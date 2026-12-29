@@ -15,11 +15,19 @@
             </h1>
 
             <p class="mb-6 text-sm text-gray-500 dark:text-gray-400">
-                Hi {{ auth()->user()->name }}, your account was created.
-                An administrator still needs to give you access.
+                @if (auth()->user()->role === 'patient')
+                    Hi {{ auth()->user()->name }}, your request was sent. Reception will call you.
+                @else
+                    Hi {{ auth()->user()->name }}, your account was created.
+                    An administrator still needs to give you access.
+                @endif
             </p>
 
             <div class="space-y-3">
+                @if (auth()->user()->role === 'patient')
+                    <a href="{{ route('patient.home') }}" class="block text-sm text-brand-500">Back to my home</a>
+                @endif
+
                 <a href="{{ route('pending') }}" class="block text-sm text-brand-500 hover:text-brand-600">
                     Check again
                 </a>

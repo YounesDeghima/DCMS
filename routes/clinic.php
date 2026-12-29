@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountLinkController;
 use App\Http\Controllers\Clinic\AppointmentController;
 use App\Http\Controllers\Clinic\BillingController;
 use App\Http\Controllers\Clinic\BookingController;
@@ -25,6 +26,11 @@ Route::middleware(['auth', 'cache.headers:no_store;private'])->group(function ()
         Route::delete('/dentists/{dentist}/off', 'removeTimeOff')->name('dentists.off.destroy');
     });
 
+    Route::middleware('role:patient')->controller(AccountLinkController::class)->group(function () {
+        Route::get('/my/link-account', 'create')->name('link.create');
+        Route::post('/my/link-account', 'store')->middleware('throttle:5,1')->name('link.store');
+    });
+
     // Front desk
     Route::middleware('role:admin,receptionist')->group(function () {
         Route::get('/requests', [BookingController::class, 'index'])->name('requests.index');
@@ -34,6 +40,7 @@ Route::middleware(['auth', 'cache.headers:no_store;private'])->group(function ()
         Route::put('/appointments/{appointment}', [AppointmentController::class, 'save'])->name('appointments.save');
         Route::post('/patients/{patient}/visits', [AppointmentController::class, 'store'])->name('visits.store');
         Route::post('/patients/{patient}/account', [PatientRecordController::class, 'createAccount'])->name('patients.account');
+        Route::get('/link-requests', fn () => view('pages.employees.link-requests', ['title' => 'Account requests']))->name('link.index');
         Route::get('/billing', [BillingController::class, 'index'])->name('billing');
         Route::post('/patients/{patient}/invoices', [BillingController::class, 'store'])->name('invoices.store');
         Route::post('/invoices/{invoice}/payments', [BillingController::class, 'pay'])->name('invoices.pay');

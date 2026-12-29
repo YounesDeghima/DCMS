@@ -53,9 +53,11 @@ class MenuHelper
             'receptionist' => [
                 $dashboard,
                 $link('Schedule', 'task', '/schedule'),
-                $link('Booking requests', 'email', '/requests'),
+                $link('Booking Requests', 'email', '/requests'),
+                $link('Link Account requests','email','/link-requests'),
                 $patients,
                 $link('Billing', 'forms', '/billing'),
+
             ],
             'dentist' => [$dashboard, $link('Current patient', 'user-profile', '/current-patient'), $link('My day', 'task', '/schedule'), $link('My hours', 'calendar', '/my-hours'), $patients],
             'patient' => [
@@ -88,10 +90,19 @@ class MenuHelper
             $group('Clinic', [
                 $link('Schedule', 'task', '/schedule'),
                 $link('Booking requests', 'email', '/requests'),
+                $link('Link Account requests','email','/link-requests'),
                 $link('Patients', 'user-profile', '/patients'),
                 $link('Billing', 'forms', '/billing'),
             ]),
-            $group('Management', [$link('Dentists', 'user-profile', '/dentists'), $link('Users', 'user-profile', '/users')]),
+            $group('Management', [
+                $link('Dentists', 'user-profile', '/dentists'),
+                $link('Users', 'user-profile', '/users'),
+            ]),
+            $group('inventory',[
+                $link('inventory-items','','/inventoryItems'),
+                $link('stock','','/stock'),
+                $link('stock-log','','/stockLog'),
+            ]),
             $group('Account', [$link('Profile', 'authentication', '/profile')]),
             $group('Others', self::getOthersItems()),
         ];

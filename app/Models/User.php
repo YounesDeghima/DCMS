@@ -42,9 +42,7 @@ class User extends Authenticatable
     // Records this account may see: linked to it, or with its email
     public function familyPatients()
     {
-        return Patient::where(fn ($q) => $q
-            ->where('user_id', $this->id)
-            ->when($this->email, fn ($q) => $q->orWhere('email', $this->email)));
+        return Patient::where('user_id', $this->id);
     }
 
     public function dentist(): HasOne
@@ -69,10 +67,11 @@ class User extends Authenticatable
     public function homeRoute(): string
     {
         return match ($this->role) {
-
-            'admin','dentist','receptionist'=>'dashboard',
-            'patient' => 'patient.home',
-            default   => 'pending',
+            'admin', 'dentist', 'receptionist' => 'dashboard',
+            'patient' => AccountLinkRequest::where('user_id', $this->id)
+                ->where('type', 'existing')->where('status', 'pending')->exists()
+                ? 'pending' : 'patient.home',
+            default => 'pending',
         };
     }
     protected function avatarUrl(): Attribute

@@ -33,7 +33,14 @@ new class extends Component {
     @else
         @php([$patient, $next, $owed] = [$this->patient, $this->next, $this->owed])
         <x-clinic.person-tabs :patients="$this->patients" :active="$patient->id" />
-
+        <x-ui.button as="a" size="sm" href="{{ route('patient.book', ['patient' => $patient->id]) }}">
+            Book appointment
+        </x-ui.button>
+        @if (strcasecmp($patient->first_name, auth()->user()->first_name) !== 0)
+            <x-ui.button as="a" href="{{ route('link.create', ['patient' => $patient->id]) }}" variant="outline" size="sm">
+                Link to another account
+            </x-ui.button>
+        @endif
         <x-ui.card>
             <p class="text-sm text-gray-500">Next appointment</p>
             @if ($next)
