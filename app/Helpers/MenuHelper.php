@@ -52,12 +52,13 @@ class MenuHelper
         $items = match ($role) {
             'receptionist' => [
                 $dashboard,
+                $link('Calendar', 'calendar', '/calendar'),
                 $link('Schedule', 'task', '/schedule'),
                 $link('Booking requests', 'email', '/requests'),
                 $patients,
                 $link('Billing', 'forms', '/billing'),
             ],
-            'dentist' => [$dashboard, $link('Current patient', 'user-profile', '/current-patient'), $link('My day', 'task', '/schedule'), $link('My hours', 'calendar', '/my-hours'), $patients],
+            'dentist' => [$dashboard, $link('Current patient', 'user-profile', '/current-patient'), $link('My day', 'task', '/schedule'), $link('Calendar', 'calendar', '/calendar'), $link('My hours', 'calendar', '/my-hours'), $patients],
             'patient' => [
                 $link('Home', 'dashboard', '/my'),
                 $link('Appointments', 'calendar', '/my/appointments'),

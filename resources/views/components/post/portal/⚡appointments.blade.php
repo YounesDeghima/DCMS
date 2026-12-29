@@ -8,6 +8,9 @@ use Livewire\Component;
 new class extends Component {
     use PicksPatient;
 
+    #[\Livewire\Attributes\On('appointments-changed')]
+    public function refresh(): void {}
+
     #[Computed]
     public function appointments()
     {

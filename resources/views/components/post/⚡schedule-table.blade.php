@@ -2,7 +2,6 @@
 
 use App\Models\Appointment;
 use App\Models\BookingRequest;
-use App\Models\Treatment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -96,35 +95,12 @@ new class extends Component {
             $appointment->update(['status' => $status]);
 
             if ($status === 'completed') {
-                $this->recordTreatment($appointment);
+                $appointment->recordTreatment();
             }
         });
 
         unset($this->appointments);
     }
-    // Nothing recorded for this appointment, so the booked service is what was done
-    private function recordTreatment(Appointment $appointment): void
-    {
-        $recorded = Treatment::where('appointment_id', $appointment->id)
-            ->orWhereHas('visits', fn ($v) => $v->whereKey($appointment->id))
-            ->exists();
-
-        if ($recorded) {
-            return;
-        }
-
-        Treatment::create([
-            'patient_id' => $appointment->patient_id,
-            'dentist_id' => $appointment->dentist_id,
-            'appointment_id' => $appointment->id,
-            'service_id' => $appointment->service_id,
-            'notes' => $appointment->notes ?? '',
-            'price' => $appointment->service->price,
-            'preformed_at' => now(),
-            'is_urgent' => false,
-        ]);
-    }
-
     public function rewind(int $id): void
     {
         abort_unless(in_array(Auth::user()->role, ['admin', 'receptionist'], true), 403);

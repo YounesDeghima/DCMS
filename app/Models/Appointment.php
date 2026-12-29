@@ -67,4 +67,27 @@ class Appointment extends Model
     {
         return $this->belongsToMany(Treatment::class);
     }
+
+    // Nothing recorded for this appointment, so the booked service is what was done
+    public function recordTreatment(): void
+    {
+        $recorded = Treatment::where('appointment_id', $this->id)
+            ->orWhereHas('visits', fn ($v) => $v->whereKey($this->id))
+            ->exists();
+
+        if ($recorded) {
+            return;
+        }
+
+        Treatment::create([
+            'patient_id' => $this->patient_id,
+            'dentist_id' => $this->dentist_id,
+            'appointment_id' => $this->id,
+            'service_id' => $this->service_id,
+            'notes' => $this->notes ?? '',
+            'price' => $this->service->price,
+            'preformed_at' => now(),
+            'is_urgent' => false,
+        ]);
+    }
 }
