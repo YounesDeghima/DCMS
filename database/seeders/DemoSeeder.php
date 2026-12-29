@@ -62,9 +62,18 @@ class DemoSeeder extends Seeder
         $patients = collect(range(1, 30))->map(function () {
             $user = User::factory()->make();
             $user->role = 'patient';
-            $user->save();
+            $user->save(); // the saved hook creates the Patient
 
+            $patient = $user->patient;
+            $patient->update([
+                'birth_date' => fake()->dateTimeBetween('-70 years', '-6 years'),
+                'gender' => fake()->randomElement(['Male', 'Female']),
+                'address' => 'Alger',
+                'allergies' => fake()->randomElement(['', '', 'Penicillin', 'Latex']),
+                'medical_notes' => '',
+            ]);
 
+            return $patient;
         });
 
         // 3 visits per dentist per open day, from 3 weeks ago to 1 week ahead, until about 60
