@@ -134,14 +134,15 @@ class PatientRecordController extends Controller
         $password = Str::password(10, symbols: false);
 
         DB::transaction(function () use ($patient, $data, $password) {
-            $user = new User($data + [
-                'first_name' => $patient->first_name, 'last_name' => $patient->last_name,
-                'phone_number' => $patient->phone_number, 'password' => $password,
-            ]);
-            $user->role = 'patient';
-            $user->save();
-            $patient->update(['user_id' => $user->id, 'email' => $data['email']]);
-        });
+            $user = User::withoutEvents(function () use ($patient,$data, $password) {
+                $user = new User($data + [
+                    'first_name' => $patient->first_name, 'last_name' => $patient->last_name,
+                    'phone_number' => $patient->phone_number, 'password' => $password,
+                ]);
+                $user->role = 'patient';
+                $user->save();
+                $patient->update(['user_id' => $user->id, 'email' => $data['email']]);
+            });});
 
         return back()->with('status', "Account created. Temporary password (shown once): $password");
     }
