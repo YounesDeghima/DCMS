@@ -135,33 +135,9 @@ new class extends Component {
             $appointment->update(['status' => 'cancelled']);
         });
 
-        unset($this->appointments, $this->filtered);
+        unset($this->appointments);
     }
 
-    public string $time = '';
-    public string $patient = '';
-    public string $service = '';
-    public string $dentist = '';
-    public string $status = '';
-
-    #[Computed]
-    public function filtered()
-    {
-        $search = mb_strtolower(trim($this->patient));
-
-        return $this->appointments->filter(fn ($a) =>
-            ($this->time === '' || ($a->starts_at->hour < 12 ? 'morning' : 'afternoon') === $this->time)
-            && ($search === '' || str_contains(mb_strtolower($a->patient->full_name), $search))
-            && ($this->service === '' || $a->service_id == $this->service)
-            && ($this->dentist === '' || $a->dentist_id == $this->dentist)
-            && ($this->status === '' || $a->status === $this->status)
-        );
-    }
-
-    public function clearFilters(): void
-    {
-        $this->reset('time', 'patient', 'service', 'dentist', 'status');
-    }
 };
 ?>
 
@@ -171,7 +147,17 @@ new class extends Component {
     $front = ! $isPatient && auth()->user()->role !== 'dentist';
 @endphp
 
-<div>
+<div x-data="{
+        time: '', patient: '', service: '', dentist: '', status: '',
+        matches(r) {
+            return (this.time === '' || r.time === this.time)
+                && r.name.includes(this.patient.trim().toLowerCase())
+                && (this.service === '' || r.service === this.service)
+                && (this.dentist === '' || r.dentist === this.dentist)
+                && (this.status === '' || r.status === this.status)
+        },
+        clear() { this.time = this.patient = this.service = this.dentist = this.status = '' },
+    }">
     <x-ui.card>
         <div class="flex flex-wrap items-center justify-between gap-3">
             <x-ui.card.title class="mb-0">{{ $title }} · {{ $upcoming ? 'Upcoming' : $this->day->format('D d M Y') }}</x-ui.card.title>
@@ -189,42 +175,51 @@ new class extends Component {
 
         @unless ($isPatient)
             <div class="my-4 flex flex-wrap gap-3">
-                <select wire:model.live="time" aria-label="Time" class="{{ $select }}">
+                <select x-model="time" aria-label="Time" class="{{ $select }}">
                     <option value="">Any time</option>
                     <option value="morning">Morning</option>
                     <option value="afternoon">Afternoon</option>
                 </select>
 
-                <input type="search" wire:model.live.debounce.300ms="patient" placeholder="Search patient" aria-label="Patient" class="{{ $select }}">
+                <input type="search" x-model="patient" placeholder="Search patient" aria-label="Patient" class="{{ $select }}">
 
-                <select wire:model.live="service" aria-label="For" class="{{ $select }}">
+                <select x-model="service" aria-label="For" class="{{ $select }}">
                     <option value="">All services</option>
                     @foreach ($this->appointments->pluck('service')->unique('id')->sortBy('name') as $option)
                         <option value="{{ $option->id }}">{{ $option->name }}</option>
                     @endforeach
                 </select>
 
-                <select wire:model.live="dentist" aria-label="Dentist" class="{{ $select }}">
+                <select x-model="dentist" aria-label="Dentist" class="{{ $select }}">
                     <option value="">All dentists</option>
                     @foreach ($this->appointments->pluck('dentist')->unique('id')->sortBy('name') as $option)
                         <option value="{{ $option->id }}">{{ $option->name }}</option>
                     @endforeach
                 </select>
 
-                <select wire:model.live="status" aria-label="Status" class="{{ $select }}">
+                <select x-model="status" aria-label="Status" class="{{ $select }}">
                     <option value="">All statuses</option>
                     @foreach (['pending', 'confirmed', 'checked_in', 'completed', 'no_show', 'cancelled'] as $option)
                         <option value="{{ $option }}">{{ ucfirst(str_replace('_', ' ', $option)) }}</option>
                     @endforeach
                 </select>
 
-                <x-ui.button type="button" variant="outline" wire:click="clearFilters">Clear</x-ui.button>
+                <x-ui.button type="button" variant="outline" x-on:click="clear()">Clear</x-ui.button>
             </div>
         @endunless
         <x-ui.table>
             <x-slot:head><th>Time</th>@unless ($isPatient)<th>Patient</th>@endunless<th>For</th><th>Dentist</th><th>Status</th><th>Actions</th></x-slot:head>
-            @forelse ($this->filtered as $appointment)
-                <tr wire:key="appointment-{{ $appointment->id }}-{{ $appointment->status }}-{{ $appointment->starts_at->timestamp }}">
+            @php($rows = $this->appointments->map(fn ($a) => [
+                'id' => $a->id,
+                'time' => $a->starts_at->hour < 12 ? 'morning' : 'afternoon',
+                'name' => mb_strtolower($a->patient->full_name),
+                'service' => (string) $a->service_id,
+                'dentist' => (string) $a->dentist_id,
+                'status' => $a->status,
+            ])->keyBy('id'))
+            @forelse ($this->appointments as $appointment)
+                <tr wire:key="appointment-{{ $appointment->id }}-{{ $appointment->status }}-{{ $appointment->starts_at->timestamp }}"
+                    x-show="matches(@js($rows[$appointment->id]))">
                     <td dir="ltr">@if ($upcoming){{ $appointment->starts_at->format('D d M') }} · @endif{{ $appointment->starts_at->format('H:i') }}–{{ $appointment->ends_at->format('H:i') }}</td>
                     @unless ($isPatient)
                         <td><a class="font-medium text-brand-500" href="{{ route('patients.show', $appointment->patient) }}">{{ $appointment->patient->full_name }}</a></td>
@@ -259,6 +254,11 @@ new class extends Component {
             @empty
                 <tr><td colspan="{{ $isPatient ? 5 : 6 }}">{{ $isPatient ? 'No upcoming appointments.' : 'No appointments match.' }}</td></tr>
             @endforelse
+            @if ($this->appointments->isNotEmpty())
+                <tr x-cloak x-show="! @js($rows->values()).some(r => matches(r))">
+                    <td colspan="{{ $isPatient ? 5 : 6 }}">No appointments match.</td>
+                </tr>
+            @endif
         </x-ui.table>
     </x-ui.card>
 </div>
