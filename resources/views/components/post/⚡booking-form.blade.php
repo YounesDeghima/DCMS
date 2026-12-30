@@ -10,9 +10,6 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
-use App\Models\User;
-use App\Notifications\NewBookingRequest;
-use Illuminate\Support\Facades\Notification;
 
 
 
@@ -22,10 +19,6 @@ new class extends Component {
     public $dentists;
     public $freeDays;
 
-    public string $first_name = '';
-    public string $last_name = '';
-    public string $email = '';
-    public string $phone_number = '';
     public string $service_id = '';
     public string $requested_dentist_id = '';
     public string $preferred_date = '';
@@ -33,41 +26,35 @@ new class extends Component {
     public string $notes = '';
     public string $website = ''; // only bots fill this in
     public bool $sent = false;
-    public string $patient_id = ''; // '' = myself
+    public string $patient_id = ''; // a record on the account, or 'new'
+    public string $first_name = '';
+    public string $last_name = '';
+    public string $email = '';
+    public string $phone_number = '';
 
+    // Every patient record on this account, the holder's included
     #[Computed]
     public function family()
     {
-        $user = Auth::user();
-
-        // Everyone on this account except the account holder
-        return $user?->role === 'patient'
-            ? $user->familyPatients()->get()
-            : collect();
-    }
-
-    private function fillPerson(): void
-    {
-        $user = Auth::user();
-        $person = $this->family->firstWhere('id', (int) $this->patient_id); // only own family
-        $this->patient_id = (string) ($person?->id ?? '');
-
-        $this->first_name = $person?->first_name ?? $user?->first_name ?? '';
-        $this->last_name = $person?->last_name ?? $user?->last_name ?? '';
-        // A child without email or phone uses the account's
-        $this->email = $person?->email ?: ($user?->email ?? '');
-        $this->phone_number = $person?->phone_number ?: ($user?->phone_number ?? '');
-        $this->resetValidation();
+        return Auth::user()?->familyPatients()->get() ?? collect();
     }
 
     public function mount(): void
     {
 
-        $this->patient_id = (string) request()->query('patient', '');
-
-        $this->fillPerson();
+        // Only a record on this account can be preselected
+        $this->patient_id = (string) (($this->family->firstWhere('id', (int) request()->query('patient'))
+            ?? $this->family->first())?->id ?? 'new');
+        $this->fillContact();
 
         $this->service_id = (string) ($this->services->first()?->id ?? '');
+    }
+
+    // A new member starts with the account's contact details
+    private function fillContact(): void
+    {
+        $this->email = Auth::user()?->email ?? '';
+        $this->phone_number = Auth::user()?->phone_number ?? '';
     }
 
     public function updated(string $property): void
@@ -77,7 +64,9 @@ new class extends Component {
             $this->preferred_time = '';
         }
         if ($property === 'patient_id') {
-            $this->fillPerson();
+            $this->reset('first_name', 'last_name');
+            $this->fillContact();
+            $this->resetValidation();
         }
         $this->sent = false;
     }
@@ -108,6 +97,7 @@ new class extends Component {
 
     public function submit(): void
     {
+        abort_unless(Auth::check(), 403);
         if ($this->website !== '') {
             $this->redirectRoute('home');
 
@@ -123,10 +113,11 @@ new class extends Component {
         $this->phone_number = preg_replace('/[\s.\-]/', '', $this->phone_number);
 
         $data = $this->validate([
-            'first_name' => 'required|string|max:100',
-            'last_name' => 'required|string|max:100',
-            'phone_number' => ['required', 'regex:/^(\+213|0)\d{8,9}$/'],
-            'email' => ['required', 'email', 'max:255'],
+            'patient_id' => ['required', Rule::in([...$this->family->pluck('id')->all(), 'new'])],
+            'first_name' => 'exclude_unless:patient_id,new|required|string|max:100',
+            'last_name' => 'exclude_unless:patient_id,new|required|string|max:100',
+            'email' => 'exclude_unless:patient_id,new|required|email|max:255',
+            'phone_number' => ['exclude_unless:patient_id,new', 'required', 'regex:/^(\+213|0)\d{8,9}$/'],
             'service_id' => ['required', Rule::exists('services', 'id')->where('is_active', true)],
             'requested_dentist_id' => 'nullable|exists:dentists,id',
             'preferred_date' => ['required', 'date', 'after:today', 'before_or_equal:' . $this->lastDay()],
@@ -142,9 +133,24 @@ new class extends Component {
         $data['requested_dentist_id'] = $data['requested_dentist_id'] ?: null;
         $data['notes'] = $data['notes'] ?: null;
 
+        $user = Auth::user();
+        $person = $this->family->firstWhere('id', (int) $data['patient_id']);
+        unset($data['patient_id']);
+
+        // An existing member: copied from the records. A new one: already typed in.
+        if ($person) {
+            $data += [
+                'first_name' => $person->first_name,
+                'last_name' => $person->last_name,
+                'email' => $user->email,
+                'phone_number' => $person->phone_number ?: ($user->phone_number ?? ''),
+            ];
+        }
+
         // A double click must not create two requests
-        $booking = BookingRequest::firstOrCreate(
-            collect($data)->only(['first_name', 'last_name', 'phone_number', 'service_id'])->all() + ['status' => 'pending'],
+        BookingRequest::firstOrCreate(
+            collect($data)->only(['first_name', 'last_name', 'service_id'])->all()
+            + ['status' => 'pending', 'user_id' => $user->id],
             $data
         );
 
@@ -164,28 +170,29 @@ new class extends Component {
     <form wire:submit="submit" class="grid gap-4 sm:grid-cols-2" novalidate>
         <input type="text" wire:model="website" class="hidden" tabindex="-1" autocomplete="off" aria-hidden="true">
 
-        @if ($this->family->isNotEmpty())
-            <x-clinic.field label="Who is it for?" class="sm:col-span-2">
-                <x-ui.native-select wire:model.live="patient_id">
+        <x-clinic.field label="Who is it for?" class="sm:col-span-2">
+            <x-ui.native-select wire:model.live="patient_id">
+                @foreach ($this->family as $person)
+                    <option value="{{ $person->id }}">{{ $person->full_name }}</option>
+                @endforeach
+                <option value="new">+ New family member</option>
+            </x-ui.native-select>
+            @error('patient_id') <p class="text-sm text-red-500">{{ $message }}</p> @enderror
+        </x-clinic.field>
 
-                    @foreach ($this->family as $person)
-                        <option value="{{ $person->id }}">{{ $person->full_name }}</option>
-                    @endforeach
-                </x-ui.native-select>
-            </x-clinic.field>
+        @if ($patient_id === 'new')
+            @foreach ([
+                'first_name' => ['First name', 'text'],
+                'last_name' => ['Last name', 'text'],
+                'email' => ['Email', 'email'],
+                'phone_number' => ['Phone number', 'tel'],
+            ] as $name => [$label, $type])
+                <x-clinic.field :label="$label" wire:key="new-{{ $name }}">
+                    <x-ui.input type="{{ $type }}" wire:model="{{ $name }}" />
+                    @error($name) <p class="text-sm text-red-500">{{ $message }}</p> @enderror
+                </x-clinic.field>
+            @endforeach
         @endif
-
-        @foreach ([
-            'first_name' => ['First name', 'text', 'given-name'],
-            'last_name' => ['Last name', 'text', 'family-name'],
-            'email' => ['Email', 'email', 'email'],
-            'phone_number' => ['Phone number', 'tel', 'tel'],
-        ] as $name => [$label, $type, $autocomplete])
-            <x-clinic.field :label="$label">
-                <x-ui.input type="{{ $type }}" wire:model="{{ $name }}" autocomplete="{{ $autocomplete }}" />
-                @error($name) <p class="text-sm text-red-500">{{ $message }}</p> @enderror
-            </x-clinic.field>
-        @endforeach
 
         <x-clinic.field label="Service">
             <x-ui.native-select wire:model.live="service_id">

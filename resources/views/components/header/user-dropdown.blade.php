@@ -25,7 +25,7 @@
             {{ __('userDropdown.editProfile') }}
         </x-ui.dropdown-menu.item>
 
-        <x-ui.dropdown-menu.item to="/profile">
+       {{-- <x-ui.dropdown-menu.item to="/profile">
             <x-svg.gear class="size-6" />
             {{ __('userDropdown.accountSettings') }}
         </x-ui.dropdown-menu.item>
@@ -33,7 +33,7 @@
         <x-ui.dropdown-menu.item to="/profile">
             <x-svg.info-circle class="size-6" />
             {{ __('userDropdown.support') }}
-        </x-ui.dropdown-menu.item>
+        </x-ui.dropdown-menu.item>--}}
 
 
 

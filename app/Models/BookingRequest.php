@@ -18,4 +18,5 @@ class BookingRequest extends Model
     public function service() { return $this->belongsTo(Service::class); }
     public function requestedDentist() { return $this->belongsTo(Dentist::class, 'requested_dentist_id'); }
     public function appointment() { return $this->belongsTo(Appointment::class); }
+    public function user() { return $this->belongsTo(User::class); }
 }
