@@ -147,12 +147,7 @@ new class extends Component {
             collect($data)->only(['first_name', 'last_name', 'phone_number', 'service_id'])->all() + ['status' => 'pending'],
             $data
         );
-        if ($booking->wasRecentlyCreated) {
-            Notification::send(
-                User::whereIn('role', ['admin', 'receptionist'])->get(),
-                new NewBookingRequest($booking),
-            );
-        }
+
 
         $this->reset('requested_dentist_id', 'preferred_date', 'preferred_time', 'notes');
         $this->sent = true;

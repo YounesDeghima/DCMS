@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Observers\BookingRequestObserver;
 use Illuminate\Database\Eloquent\Model;
-
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+#[observedBy(BookingRequestObserver::class)]
 class BookingRequest extends Model
 {
     protected $guarded = ['id'];

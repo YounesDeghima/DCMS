@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Observers\AccountLinkRequestObserver;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
-
+#[observedBy(AccountLinkRequestObserver::class)]
 class AccountLinkRequest extends Model
 {
     protected $fillable = [
