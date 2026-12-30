@@ -322,23 +322,44 @@ new class extends Component {
                     <td class="px-4 py-3 font-medium text-gray-800 dark:text-white/90">
                         <a href="{{ route('patients.show', $patient) }}">{{ $patient->full_name }}</a>
                     </td>
-                    <td class="px-4 py-3">
-                        @foreach ($patient->treatments as $treatment)
-                            <label class="flex h-6 items-center gap-2 whitespace-nowrap">
-                                <input type="checkbox" value="{{ $treatment->id }}" x-model="selected">
-                                <span class="flex-1">{{ $treatment->service?->name }} @if ($treatment->is_urgent) (urgent) @endif @if ($treatment->billing_note) <small class="block text-amber-600">{{ $treatment->billing_note }}</small> @endif</span>
-                                <span>{{ number_format($treatment->price) }} {{ $da }}</span>
-                            </label>
+                    {{-- One block per appointment; treatments without one stay on their own --}}
+                    @php($visits = $patient->treatments->groupBy(fn ($t) => $t->appointment_id ?? "none-{$t->id}"))
+                    @php($block = 'border-t border-gray-200 py-2 first:border-t-0 first:pt-0 last:pb-0 dark:border-gray-700')
+                    <td class="px-4 py-3 align-top">
+                        @foreach ($visits as $visit)
+                            <div class="{{ $block }}">
+                                @foreach ($visit as $treatment)
+                                    <label class="flex h-6 items-center gap-2 whitespace-nowrap">
+                                        <input type="checkbox" value="{{ $treatment->id }}" x-model="selected">
+                                        <span class="flex-1">{{ $treatment->service?->name }} @if ($treatment->is_urgent) (urgent) @endif @if ($treatment->billing_note) <small class="ms-1 text-amber-600">{{ $treatment->billing_note }}</small> @endif</span>
+                                        <span>{{ number_format($treatment->price) }} {{ $da }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
                         @endforeach
                     </td>
-                    <td class="px-4 py-3 whitespace-nowrap">
-                        @foreach ($patient->treatments as $treatment)
-                            <div class="flex h-6 items-center">{{ $treatment->preformed_at?->format('Y-m-d') ?? '—' }}</div>
+                    <td class="px-4 py-3 align-top whitespace-nowrap">
+                        @foreach ($visits as $visit)
+                            <div class="{{ $block }}">
+                                @php($previous = null)
+                                @foreach ($visit as $treatment)
+                                    @php($date = $treatment->preformed_at?->format('Y-m-d') ?? '—')
+                                    <div class="flex h-6 items-center">{{ $date !== $previous ? $date : '' }}</div>
+                                    @php($previous = $date)
+                                @endforeach
+                            </div>
                         @endforeach
                     </td>
-                    <td class="px-4 py-3 whitespace-nowrap">
-                        @foreach ($patient->treatments as $treatment)
-                            <div class="flex h-6 items-center">{{ $this->dentistName($treatment->dentist) }}</div>
+                    <td class="px-4 py-3 align-top whitespace-nowrap">
+                        @foreach ($visits as $visit)
+                            <div class="{{ $block }}">
+                                @php($previous = null)
+                                @foreach ($visit as $treatment)
+                                    @php($doctor = $this->dentistName($treatment->dentist))
+                                    <div class="flex h-6 items-center">{{ $doctor !== $previous ? $doctor : '' }}</div>
+                                    @php($previous = $doctor)
+                                @endforeach
+                            </div>
                         @endforeach
                     </td>
                     <td class="px-4 py-3 font-semibold whitespace-nowrap"><span x-text="total.toLocaleString('en')"></span> {{ $da }}</td>
