@@ -16,6 +16,7 @@ class PasswordResetController extends Controller
 
     public function email(Request $request)
     {
+
         $request->validate(['email' => ['required', 'email']]);
 
         Password::sendResetLink($request->only('email'));

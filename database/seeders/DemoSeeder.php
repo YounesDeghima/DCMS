@@ -54,9 +54,9 @@ class DemoSeeder extends Seeder
 
         $services = collect([
             ['Consultation', 'Examination and advice', 30, 1500], ['Cleaning', 'Scaling and polishing', 30, 3000],
-            ['Filling', 'Composite filling', 45, 5000], ['Root canal', 'Treatment of an infected tooth', 60, 12000],
-            ['Extraction', 'Tooth removal', 30, 4000], ['Crown', 'Ceramic crown', 60, 18000],
-            ['Whitening', 'Teeth whitening', 45, 9000], ['Braces check', 'Orthodontic follow-up', 30, 2500],
+            ['Filling', 'Composite filling', 30, 5000], ['Root canal', 'Treatment of an infected tooth', 30, 12000],
+            ['Extraction', 'Tooth removal', 30, 4000], ['Crown', 'Ceramic crown', 30, 18000],
+            ['Whitening', 'Teeth whitening', 30, 9000], ['Braces check', 'Orthodontic follow-up', 30, 2500],
         ])->map(fn ($s) => Service::create(['name' => $s[0], 'description' => $s[1], 'duration' => $s[2], 'price' => $s[3], 'is_active' => true]));
 
         $patients = collect(range(1, 30))->map(function () {
