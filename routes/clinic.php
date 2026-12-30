@@ -12,7 +12,7 @@ Route::middleware(['auth', 'cache.headers:no_store;private'])->group(function ()
     Route::get('/current-patient/{patient?}', fn (?\App\Models\Patient $patient = null) => view('pages.clinic.current-patient', ['title' => 'Current patient', 'patientId' => $patient?->id]))
         ->middleware('role:dentist')->name('dentist.patient');
 
-    Route::get('/my-visits', PortalController::class)->middleware('role:patient')->name('patient.home');
+    Route::get('/my-visits', PortalController::class)->middleware('role:patient')->name('patient.visits');
 
     // Dentists see their hours; only the admin changes them
     Route::get('/my-hours', [\App\Http\Controllers\Clinic\DentistController::class, 'mine'])->middleware('role:dentist')->name('hours.mine');

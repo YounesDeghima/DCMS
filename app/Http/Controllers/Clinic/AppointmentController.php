@@ -90,27 +90,9 @@ class AppointmentController extends Controller
         return redirect()->route('schedule', ['date' => $start->toDateString()])->with('status', 'Appointment saved.');
     }
 
-    /** A month of real visits. A dentist sees only their own. */
-    public function calendar(Request $request)
+    public function calendar()
     {
-        $request->validate(['month' => 'nullable|date_format:Y-m']);
-        $month = $request->filled('month') ? Carbon::parse($request->input('month').'-01') : today()->startOfMonth();
-        $from = $month->copy()->startOfWeek(Carbon::SUNDAY);
-        $to = $month->copy()->endOfMonth()->endOfWeek(Carbon::SATURDAY);
-        $user = $request->user();
-
-        return view('pages.clinic.calendar', [
-            'title' => 'Calendar',
-            'month' => $month,
-            'from' => $from,
-            'to' => $to,
-            'days' => Appointment::with('patient')
-                ->whereBetween('starts_at', [$from, $to])
-                ->whereNotIn('status', ['cancelled', 'no_show'])
-                ->when($user->role === 'dentist', fn ($q) => $q->where('dentist_id', $user->dentist?->id))
-                ->orderBy('starts_at')->get()
-                ->groupBy(fn ($a) => $a->starts_at->toDateString()),
-        ]);
+        return view('pages.clinic.calendar', ['title' => 'Calendar']);
     }
 
     /** Follow-up visit, booked from the patient record. */
