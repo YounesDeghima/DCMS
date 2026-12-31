@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 new class extends Component {
@@ -12,13 +13,20 @@ new class extends Component {
 
 
         $user = Auth::user();
-        Auth::guard('web')->logout();
-        $user->delete();
 
-        session()->invalidate();
-        session()->regenerateToken();
+        if ($user->hasClinicRecords()) {
+            throw ValidationException::withMessages(['password' => 'Your account is linked to clinic records, so it can’t be deleted.']);
+        } else {
+            Auth::guard('web')->logout();
+            $user->deleteAccount();
 
-        return $this->redirect('/');
+            session()->invalidate();
+            session()->regenerateToken();
+
+            return $this->redirect('/');
+        }
+
+
     }
 };
 ?>
