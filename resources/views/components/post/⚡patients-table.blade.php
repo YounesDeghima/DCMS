@@ -336,7 +336,7 @@ new class extends Component {
                                     class="me-3 font-medium text-brand-500">Edit
                             </button>
                         @endif
-                        @if ($this->canEdit() && ! $patient->user_id && $patient->email)
+                        @if ($this->canEdit() && ! $patient->user_id &&!$patient->email)
                             <button type="button" wire:click="invite({{ $patient->id }})"
                                     wire:confirm="Give {{ $patient->email }} access to this patient?"
                                     class="me-3 font-medium text-brand-500">Invite
@@ -344,7 +344,7 @@ new class extends Component {
                         @endif
                         @if (auth()->user()->role === 'admin')
                             <button type="button" wire:click="delete({{ $patient->id }})"
-                                    wire:confirm="Delete this patient and their linked records?"
+                                    wire:confirm="Delete this patient? Patients with records can’t be deleted."
                                     class="font-medium text-red-500">Delete
                             </button>
                         @endif

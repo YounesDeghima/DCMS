@@ -50,4 +50,12 @@ class Dentist extends Model
     {
         return 'Dr. '.$this->user->first_name.' '.$this->user->last_name;
     }
+    public function hasRecords(): bool
+    {
+        return $this->appointments()->exists()
+            || $this->treatments()->exists()
+            || $this->prescriptions()->exists()
+            || ToothRecord::withTrashed()->where('dentist_id', $this->id)->exists()
+            || ClinicalNote::withTrashed()->where('dentist_id', $this->id)->exists();
+    }
 }

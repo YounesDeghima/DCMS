@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 
 class User extends Authenticatable
 {
@@ -108,5 +109,26 @@ class User extends Authenticatable
             'email' => $this->email,
             'phone_number' => $this->phone_number ?? '',
         ]);
+    }
+    public function hasClinicRecords(): bool
+    {
+        return $this->createdAppointments()->exists()
+            || $this->receivedPayments()->exists()
+            || $this->stockMovements()->exists()
+            || (bool) $this->dentist?->hasRecords();
+    }
+
+    public function deleteAccount(): void
+    {
+        DB::transaction(function () {
+            if ($this->dentist) {
+                $this->dentist->workingHours()->delete();
+                $this->dentist->timeOff()->delete();
+                $this->dentist->delete();
+            }
+
+            Patient::where('user_id', $this->id)->update(['user_id' => null]);
+            $this->delete();
+        });
     }
 }

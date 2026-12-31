@@ -16,8 +16,12 @@ class AccountController extends Controller
         ]);
 
         $user = $request->user();
+        if ($user->hasClinicRecords()) {
+            throw ValidationException::withMessages(['password' => 'Your account is linked to clinic records, so it can’t be deleted.'])->errorBag('userDeletion');
+        }
+
         Auth::guard('web')->logout();
-        $user->delete();
+        $user->deleteAccount();
 
         return $this->endSession($request);
     }

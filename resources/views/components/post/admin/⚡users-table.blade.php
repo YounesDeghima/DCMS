@@ -40,8 +40,7 @@ new class extends Component {
         $dentist = Dentist::where('user_id', $user->id)->first();
 
         // Removing a dentist with records would break or erase patient history
-        if ($role !== 'dentist' && $dentist && ($dentist->appointments()->exists()
-                || $dentist->treatments()->exists() || $dentist->prescriptions()->exists())) {
+        if ($role !== 'dentist' && $dentist?->hasRecords()){
             $this->refresh++;
             session()->flash('role-error', "{$user->last_name} has appointments, treatments or prescriptions, so their role wasn’t changed.");
 
