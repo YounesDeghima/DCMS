@@ -12,7 +12,7 @@ new class extends Component {
     public const ROLES = ['admin', 'dentist', 'receptionist', 'guest','patient'];
 
     // Preferred defaults for a new dentist
-    public const DEFAULT_SPECIALTY = 'general';
+    public const DEFAULT_SPECIALTY = 'General_dentistry';
     public const DEFAULT_COLOR = '#3b82f6';
 
     // Redraws the rows so a refused change resets its dropdown

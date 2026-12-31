@@ -2,6 +2,9 @@
 
 // Clinic settings. Change these here; no code changes needed.
 return [
+    'name' => 'YM Dental Clinic',
+    'address' => 'Your Moms House',
+    'phone' => 'Your Moms Phone Number',
     'currency' => 'DA',
     'specialties' => ['General_dentistry', 'Orthodontics', 'Endodontics', 'Periodontics', 'Prosthodontics',
         'Oral and maxillofacial surgery', 'Pediatric dentistry', 'Oral medicine and pathology', 'Oral radiology'],
@@ -14,5 +17,6 @@ return [
         'cancelled' => 'gray', 'no_show' => 'error', 'rejected' => 'error', 'approved' => 'success',
         'in_progress' => 'info', 'done' => 'success', 'unpaid' => 'error', 'partial' => 'warning',
         'paid' => 'success', 'void' => 'gray',
+
     ],
 ];

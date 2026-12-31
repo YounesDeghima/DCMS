@@ -2,6 +2,7 @@
 
 use App\Models\Patient;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -53,11 +54,11 @@ new class extends Component {
         $nameDirection = $column === 'last_name' ? $direction : 'asc';
 
         $query = Patient::query()
-            ->when($this->gender !== 'all', fn ($q) => $q->where('gender', $this->gender))
+            ->when($this->gender !== 'all', fn($q) => $q->where('gender', $this->gender))
             ->when(trim($this->search) !== '', function ($q) {
                 // Every typed word must match at least one column
                 foreach (preg_split('/\s+/', trim($this->search)) as $word) {
-                    $q->where(fn ($sub) => $sub
+                    $q->where(fn($sub) => $sub
                         ->where('first_name', 'like', "%{$word}%")
                         ->orWhere('last_name', 'like', "%{$word}%")
                         ->orWhere('phone_number', 'like', "%{$word}%")
@@ -148,13 +149,13 @@ new class extends Component {
         abort_unless($this->canEdit(), 403);
         $patient = Patient::findOrFail($id);
 
-        if ($patient->user_id || ! $patient->email) {
+        if ($patient->user_id || !$patient->email) {
             return;
         }
 
         $user = User::where('email', $patient->email)->first();
 
-        if (! $user) {
+        if (!$user) {
             $user = new User();
             $user->forceFill([
                 'name' => "{$patient->first_name} {$patient->last_name}",
@@ -163,7 +164,7 @@ new class extends Component {
                 'password' => Hash::make(Str::random(40)),
             ])->save();
 
-            rescue(fn () => Password::sendResetLink(['email' => $user->email]));
+            rescue(fn() => Password::sendResetLink(['email' => $user->email]));
         }
 
         if ($user->role === 'patient') {
@@ -176,7 +177,14 @@ new class extends Component {
     public function delete(int $id): void
     {
         abort_unless(Auth::user()->role === 'admin', 403);
-        Patient::findOrFail($id)->delete();
+
+        try {
+            Patient::findOrFail($id)->delete();
+        } catch (QueryException $e) {
+            $this->js("alert('This patient has records and cannot be deleted.')");
+            return;
+        }
+
         unset($this->patients);
     }
 };
@@ -196,7 +204,8 @@ new class extends Component {
 
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex flex-col gap-3 sm:flex-row">
-            <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search name, phone or email" aria-label="Search patients" class="{{ $input }}">
+            <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search name, phone or email"
+                   aria-label="Search patients" class="{{ $input }}">
 
             <select wire:model.live="gender" aria-label="Filter by gender"
                     class="h-11 rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden sm:w-40 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
@@ -225,8 +234,9 @@ new class extends Component {
     </div>
 
     @if ($showForm)
-        <div class="fixed inset-0 z-[999999] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm dark:bg-black/75"
-             wire:keydown.escape.window="$set('showForm', false)">
+        <div
+            class="fixed inset-0 z-[999999] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm dark:bg-black/75"
+            wire:keydown.escape.window="$set('showForm', false)">
             <div role="dialog" aria-modal="true" aria-labelledby="patient-form-title"
                  x-trap.noscroll="true"
                  class="max-h-full w-full max-w-2xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-600 dark:bg-gray-800">
@@ -251,13 +261,16 @@ new class extends Component {
                             @if ($name === 'birth_date')
                                 <div class="relative" wire:ignore
                                      x-init="window.flatpickr($el.querySelector('input'), { dateFormat: 'Y-m-d', maxDate: 'today', defaultDate: $wire.form.birth_date, static: true })">
-                                    <x-ui.input type="text" id="{{ $name }}" wire:model="form.birth_date" placeholder="{{ $placeholders[$name] }}" class="w-full pe-10" />
-                                    <span class="pointer-events-none absolute end-3.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">
-                        <x-svg.calendar class="size-5" />
+                                    <x-ui.input type="text" id="{{ $name }}" wire:model="form.birth_date"
+                                                placeholder="{{ $placeholders[$name] }}" class="w-full pe-10"/>
+                                    <span
+                                        class="pointer-events-none absolute end-3.5 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">
+                        <x-svg.calendar class="size-5"/>
                     </span>
                                 </div>
                             @else
-                                <x-ui.input type="{{ $type }}" id="{{ $name }}" wire:model="form.{{ $name }}" placeholder="{{ $placeholders[$name] }}" />
+                                <x-ui.input type="{{ $type }}" id="{{ $name }}" wire:model="form.{{ $name }}"
+                                            placeholder="{{ $placeholders[$name] }}"/>
                             @endif
 
                             @error("form.$name") <p class="text-sm text-red-500">{{ $message }}</p> @enderror
@@ -277,7 +290,8 @@ new class extends Component {
                     </x-ui.field>
 
                     <div class="flex justify-end gap-3 sm:col-span-2">
-                        <x-ui.button type="button" variant="outline" wire:click="$set('showForm', false)">Cancel</x-ui.button>
+                        <x-ui.button type="button" variant="outline" wire:click="$set('showForm', false)">Cancel
+                        </x-ui.button>
                         <x-ui.button type="submit">Save patient</x-ui.button>
                     </div>
                 </form>
@@ -292,9 +306,11 @@ new class extends Component {
                 @foreach (['name' => 'Name', 'age' => 'Age', 'gender' => 'Gender', 'phone' => 'Phone', 'email' => 'Email'] as $column => $heading)
                     <th class="px-4 py-3 text-start font-medium"
                         aria-sort="{{ $sort === "{$column}_asc" ? 'ascending' : ($sort === "{$column}_desc" ? 'descending' : 'none') }}">
-                        <button type="button" wire:click="sortBy('{{ $column }}')" class="inline-flex items-center gap-1 font-medium">
+                        <button type="button" wire:click="sortBy('{{ $column }}')"
+                                class="inline-flex items-center gap-1 font-medium">
                             {{ $heading }}
-                            <span aria-hidden="true">{{ $sort === "{$column}_asc" ? '▲' : ($sort === "{$column}_desc" ? '▼' : '↕') }}</span>
+                            <span
+                                aria-hidden="true">{{ $sort === "{$column}_asc" ? '▲' : ($sort === "{$column}_desc" ? '▼' : '↕') }}</span>
                         </button>
                     </th>
                 @endforeach
@@ -304,29 +320,41 @@ new class extends Component {
             <tbody class="divide-y divide-gray-100 text-gray-600 dark:divide-white/5 dark:text-gray-400">
             @forelse ($this->patients as $patient)
                 <tr wire:key="patient-{{ $patient->id }}-{{ md5($patient->toJson()) }}">
-                    <td class="px-4 py-3 font-medium text-gray-800 dark:text-white/90">@if (auth()->user()->role === 'assistant') {{ $patient->full_name }} @else <a class="text-brand-500" href="{{ route('patients.show', $patient) }}">{{ $patient->full_name }}</a> @endif</td>
+                    <td class="px-4 py-3 font-medium text-gray-800 dark:text-white/90">@if (auth()->user()->role === 'assistant')
+                            {{ $patient->full_name }}
+                        @else
+                            <a class="text-brand-500"
+                               href="{{ route('patients.show', $patient) }}">{{ $patient->full_name }}</a>
+                        @endif</td>
                     <td class="px-4 py-3">{{ $patient->birth_date?->age ?? '—' }}</td>
                     <td class="px-4 py-3">{{ $patient->gender ?? '—' }}</td>
                     <td class="px-4 py-3">{{ $patient->phone_number }}</td>
                     <td class="px-4 py-3">{{ $patient->email }}</td>
                     <td class="px-4 py-3 whitespace-nowrap">
                         @if ($this->canEdit())
-                            <button type="button" wire:click="edit({{ $patient->id }})" class="me-3 font-medium text-brand-500">Edit</button>
+                            <button type="button" wire:click="edit({{ $patient->id }})"
+                                    class="me-3 font-medium text-brand-500">Edit
+                            </button>
                         @endif
                         @if ($this->canEdit() && ! $patient->user_id && $patient->email)
                             <button type="button" wire:click="invite({{ $patient->id }})"
                                     wire:confirm="Give {{ $patient->email }} access to this patient?"
-                                    class="me-3 font-medium text-brand-500">Invite</button>
+                                    class="me-3 font-medium text-brand-500">Invite
+                            </button>
                         @endif
                         @if (auth()->user()->role === 'admin')
                             <button type="button" wire:click="delete({{ $patient->id }})"
                                     wire:confirm="Delete this patient and their linked records?"
-                                    class="font-medium text-red-500">Delete</button>
+                                    class="font-medium text-red-500">Delete
+                            </button>
                         @endif
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="px-4 py-8 text-center">{{ $search !== '' || $gender !== 'all' ? 'No matching patients.' : 'No patients yet.' }}</td></tr>
+                <tr>
+                    <td colspan="6"
+                        class="px-4 py-8 text-center">{{ $search !== '' || $gender !== 'all' ? 'No matching patients.' : 'No patients yet.' }}</td>
+                </tr>
             @endforelse
             </tbody>
         </table>

@@ -45,6 +45,9 @@ Route::middleware(['auth', 'cache.headers:no_store;private'])->group(function ()
         Route::post('/patients/{patient}/invoices', [BillingController::class, 'store'])->name('invoices.store');
         Route::post('/invoices/{invoice}/payments', [BillingController::class, 'pay'])->name('invoices.pay');
         Route::post('/invoices/{invoice}/void', [BillingController::class, 'void'])->name('invoices.void');
+        Route::get('/invoices/{invoice}/print', fn (\App\Models\Invoice $invoice) => view('pages.clinic.invoice-print', [
+            'invoice' => $invoice->load(['patient', 'payments', 'treatments.service', 'treatments.dentist.user']),
+        ]))->name('invoices.print');
     });
 
     Route::middleware('role:admin,dentist,receptionist')->group(function () {

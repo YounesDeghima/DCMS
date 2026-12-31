@@ -143,7 +143,9 @@ new class extends Component {
                     <td class="px-4 py-3 whitespace-nowrap">{{ number_format($invoice->total) }} {{ $da }}</td>
                     <td class="px-4 py-3 whitespace-nowrap">{{ $invoice->status === 'void' ? '—' : number_format($invoice->balance).' '.$da }}</td>
                     <td class="px-4 py-3"><x-clinic.status :status="$invoice->status" /></td>
+
                     <td class="px-4 py-3">
+                        <a class="text-brand-500" href="{{ route('invoices.print', $invoice) }}" target="_blank">Print</a>
                         @if (in_array($invoice->status, ['unpaid', 'partial']))
                             <form class="flex gap-2" x-data="{ amount: @js((float) $invoice->balance), method: 'cash' }"
                                   x-on:submit.prevent="$wire.pay({{ $invoice->id }}, amount, method)">

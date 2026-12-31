@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Clinic\BookingController;
+use App\Http\Controllers\Clinic\SlotController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LogoutController;
@@ -16,7 +17,7 @@ use App\Http\Controllers\PatientPortalController;
 // public home page
 Route::get('/', HomeController::class)->name('home');
 
-Route::get('/slots', \App\Http\Controllers\Clinic\SlotController::class)->middleware('throttle:slots')->name('slots');
+Route::get('/slots', SlotController::class)->middleware('throttle:slots')->name('slots');
 require __DIR__.'/clinic.php';
 //sign in controller
 Route::middleware('guest')->group(function () {
@@ -28,8 +29,8 @@ Route::middleware('guest')->group(function () {
         return view('pages.auth.signup', ['title' => 'Sign Up']);
     })->name('signup');
 
-    Route::post('/signin', [SigninController::class, 'index'])->name('verify_signin');
-    Route::post('/signup', [SignupController::class, 'index'])->name('verify_signup');
+    Route::post('/signin', [SigninController::class, 'index']) ->middleware('throttle:5,1')->name('verify_signin');
+    Route::post('/signup', [SignupController::class, 'index']) ->middleware('throttle:5,1')->name('verify_signup');
 });
 
 //after signin but before actual viewing of the page
@@ -131,6 +132,20 @@ Route::get('/my/book', function () {
 
     return view('pages.patient.book', ['title' => 'Book appointment'] + $data);
 })->name('patient.book');
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 // form pages
 Route::get('/form-elements', function () {
