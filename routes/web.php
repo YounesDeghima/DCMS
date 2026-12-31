@@ -128,10 +128,10 @@ Route::middleware(['auth', 'role:patient', 'cache.headers:no_store;private'])->g
 
 Route::get('/my/book', function () {
     // Same services, dentists and free days the public page used
-    $data = app()->call([app(\App\Http\Controllers\HomeController::class), '__invoke'])->getData();
+    $data = app()->call([app(HomeController::class), '__invoke'])->getData();
 
     return view('pages.patient.book', ['title' => 'Book appointment'] + $data);
-})->name('patient.book');
+})->middleware(['auth', 'role:patient'])->name('patient.book');
 
 
 

@@ -61,7 +61,7 @@ new class extends Component {
         return Appointment::with(['patient', 'service', 'dentist'])
             ->when(Auth::user()->role === 'dentist', fn ($q) => $q->whereRelation('dentist', 'user_id', Auth::id()))
             // Patients only ever get their own upcoming appointments, whatever the URL says
-            ->when($this->isPatient(), fn ($q) => $q->whereRelation('patient', 'account_id', Auth::id()))
+            ->when($this->isPatient(), fn ($q) => $q->whereRelation('patient', 'user_id', Auth::id()))
             ->when(
                 $this->isPatient() || $this->view === 'upcoming',
                 fn ($q) => $q->where('starts_at', '>=', now()),

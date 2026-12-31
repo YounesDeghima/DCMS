@@ -18,6 +18,11 @@ new class extends Component {
     public string $status = 'all';
     public ?string $notice = null;
 
+    public function boot(): void
+    {
+        abort_unless(in_array(auth()->user()?->role, ['admin', 'receptionist'], true), 403);
+    }
+
     public function mount(): void
     {
         $this->sortColumn = 'id';

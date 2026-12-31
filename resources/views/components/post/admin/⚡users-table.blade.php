@@ -42,7 +42,7 @@ new class extends Component {
         // Removing a dentist with records would break or erase patient history
         if ($role !== 'dentist' && $dentist?->hasRecords()){
             $this->refresh++;
-            session()->flash('role-error', "{$user->last_name} has appointments, treatments or prescriptions, so their role wasn’t changed.");
+            session()->flash('role-error', "{$user->last_name} has records in this clinic so their role wasn’t changed.");
 
             return;
         }

@@ -29,6 +29,10 @@ new class extends Component {
     public string $dateTo = '';
     public int $filterReset = 0; // rebuilds the date pickers on "Clear filters"
 
+    public function boot(): void
+    {
+        abort_unless(in_array(auth()->user()?->role, ['admin', 'receptionist'], true), 403);
+    }
     #[Computed]
     public function patients()
     {

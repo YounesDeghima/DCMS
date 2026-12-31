@@ -173,7 +173,7 @@ new class extends Component {
         if ($user->role === 'patient') {
             $patient->forceFill(['user_id' => $user->id])->save();
         }
-        $this->message = "account created successfully ,email was sent to {$patient->email} and the password is : {$pass}";
+        $this->message = "{$patient->email} now has access to this patient.";
 
         unset($this->patients);
     }
