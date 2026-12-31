@@ -143,7 +143,7 @@ new class extends Component {
         $this->showForm = false;
         unset($this->patients);
     }
-
+    public $message = '';
     public function invite(int $id): void
     {
         abort_unless($this->canEdit(), 403);
@@ -154,14 +154,17 @@ new class extends Component {
         }
 
         $user = User::where('email', $patient->email)->first();
-
+        $pass = '';
         if (!$user) {
             $user = new User();
+            $pass = Str::random(40);
             $user->forceFill([
-                'name' => "{$patient->first_name} {$patient->last_name}",
+                'first_name' => $patient->first_name,
+                'last_name'=>$patient->last_name,
                 'email' => $patient->email,
+                'phone_number'=>$patient->phone_number,
                 'role' => 'patient',
-                'password' => Hash::make(Str::random(40)),
+                'password' => Hash::make($pass),
             ])->save();
 
             rescue(fn() => Password::sendResetLink(['email' => $user->email]));
@@ -170,6 +173,7 @@ new class extends Component {
         if ($user->role === 'patient') {
             $patient->forceFill(['user_id' => $user->id])->save();
         }
+        $this->message = "account created successfully ,email was sent to {$patient->email} and the password is : {$pass}";
 
         unset($this->patients);
     }
@@ -201,7 +205,9 @@ new class extends Component {
 @endphp
 
 <div class="rounded-2xl border border-gray-200 bg-white p-5 lg:p-6 dark:border-gray-800 dark:bg-white/3">
-
+    @if ($message)
+        <p role="status" class="mb-3 text-sm text-green-600">{{ $message }}</p>
+    @endif
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex flex-col gap-3 sm:flex-row">
             <input type="search" wire:model.live.debounce.300ms="search" placeholder="Search name, phone or email"
@@ -336,7 +342,7 @@ new class extends Component {
                                     class="me-3 font-medium text-brand-500">Edit
                             </button>
                         @endif
-                        @if ($this->canEdit() && ! $patient->user_id &&!$patient->email)
+                        @if ($this->canEdit() && ! $patient->user_id && $patient->email)
                             <button type="button" wire:click="invite({{ $patient->id }})"
                                     wire:confirm="Give {{ $patient->email }} access to this patient?"
                                     class="me-3 font-medium text-brand-500">Invite
