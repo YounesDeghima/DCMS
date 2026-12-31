@@ -85,7 +85,7 @@ new class extends Component {
                 ->when($role === 'dentist', fn ($q) => $q->whereRelation('dentist', 'user_id', Auth::id()))
                 // Patients: only their own, not started and not checked in
                 ->when($role === 'patient', fn ($q) => $q
-                    ->whereRelation('patient', 'account_id', Auth::id())
+                    ->whereRelation('patient', 'user_id', Auth::id())
                     ->where('starts_at', '>', now())
                     ->where('status', '!=', 'checked_in'))
                 ->whereIn('status', ['confirmed', 'checked_in', 'pending'])
