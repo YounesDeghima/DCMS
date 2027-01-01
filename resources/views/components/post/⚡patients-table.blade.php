@@ -168,15 +168,21 @@ new class extends Component {
             ])->save();
 
             rescue(fn() => Password::sendResetLink(['email' => $user->email]));
-        }
 
-        if ($user->role === 'patient') {
-            $patient->forceFill(['user_id' => $user->id])->save();
-        }
-        $this->message = "{$patient->email} now has access to this patient.";
+            if ($user->role === 'patient') {
+                $patient->forceFill(['user_id' => $user->id])->save();
+            }
+            $this->message = "{$patient->email} now has access to this patient.";
 
-        unset($this->patients);
+            unset($this->patients);
+        }
+        else{
+            $this->message = 'a user with this email address already exits pls chose another one gng 😭✌️';
+        }
     }
+
+
+
 
     public function delete(int $id): void
     {

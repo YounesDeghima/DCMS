@@ -7,6 +7,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -19,6 +20,8 @@ new class extends Component {
 
     #[Url]
     public string $view = '';
+
+    public string $notice = '';
 
     public function boot(): void
     {
@@ -52,6 +55,34 @@ new class extends Component {
     public function day(): Carbon
     {
         return rescue(fn () => Carbon::parse($this->date ?: today()), today(), false);
+    }
+
+    #[On('appointment-saved')]
+    public function refreshAfterEdit(string $message): void
+    {
+        $this->notice = $message;
+        unset($this->appointments);
+    }
+
+    public function undoComplete(int $id): void
+    {
+        $role = Auth::user()->role;
+        abort_unless(in_array($role, ['admin', 'dentist'], true), 403);
+
+        DB::transaction(function () use ($id, $role) {
+            $appointment = Appointment::query()
+                ->when($role === 'dentist', fn ($q) => $q->whereRelation('dentist', 'user_id', Auth::id()))
+                ->where('status', 'completed')
+                ->lockForUpdate()
+                ->findOrFail($id);
+
+            $appointment->update(['status' => 'confirmed']);
+            $appointment->removeRecordedTreatment();
+        });
+
+
+        unset($this->appointments);
+        $this->dispatch('appointments-changed');
     }
 
     // Copy the filters from your current controller here
@@ -100,6 +131,7 @@ new class extends Component {
         });
 
         unset($this->appointments);
+        $this->dispatch('appointments-changed');
     }
     public function rewind(int $id): void
     {
@@ -136,6 +168,7 @@ new class extends Component {
         });
 
         unset($this->appointments);
+        $this->dispatch('appointments-changed');
     }
 
 };
@@ -145,6 +178,7 @@ new class extends Component {
     $isPatient = auth()->user()->role === 'patient';
     $upcoming = $isPatient || $view === 'upcoming';
     $front = ! $isPatient && auth()->user()->role !== 'dentist';
+    $canEdit = in_array(auth()->user()->role, ['admin', 'receptionist'], true);
 @endphp
 
 <div x-data="{
@@ -172,6 +206,10 @@ new class extends Component {
             @endunless
         </div>
         @php($select = 'h-11 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90')
+
+        @if ($notice)
+            <p class="mt-3 text-sm text-gray-500" role="status">{{ $notice }}</p>
+        @endif
 
         @unless ($isPatient)
             <div class="my-4 flex flex-wrap gap-3">
@@ -218,7 +256,7 @@ new class extends Component {
                 'status' => $a->status,
             ])->keyBy('id'))
             @forelse ($this->appointments as $appointment)
-                <tr wire:key="appointment-{{ $appointment->id }}-{{ $appointment->status }}-{{ $appointment->starts_at->timestamp }}"
+                <tr wire:key="appointment-{{ $appointment->id }}-{{ $appointment->status }}-{{ $appointment->starts_at->timestamp }}-{{ $appointment->dentist_id }}-{{ $appointment->service_id }}"
                     x-show="matches(@js($rows[$appointment->id]))">
                     <td dir="ltr">@if ($upcoming){{ $appointment->starts_at->format('D d M') }} · @endif{{ $appointment->starts_at->format('H:i') }}–{{ $appointment->ends_at->format('H:i') }}</td>
                     @unless ($isPatient)
@@ -233,19 +271,28 @@ new class extends Component {
                                 <x-ui.button type="button" size="xs" variant="outline" wire:click="setStatus({{ $appointment->id }}, 'cancelled')"
                                              wire:confirm="Cancel this appointment?">Cancel</x-ui.button>
                             @endif
-                        @elseif (in_array($appointment->status, ['confirmed', 'checked_in', 'pending']))
+                        @else
                             <div class="flex flex-wrap gap-2">
-                                <div class="flex gap-2">
-                                    @if ($front && $appointment->status !== 'checked_in')
-                                        <x-ui.button type="button" wire:click="setStatus({{ $appointment->id }}, 'checked_in')" size="xs">Check in</x-ui.button>
-                                        <x-ui.button type="button" wire:click="setStatus({{ $appointment->id }}, 'no_show')" size="xs" variant="outline">No show</x-ui.button>
-                                        <x-ui.button type="button" wire:click="setStatus({{ $appointment->id }}, 'cancelled')" wire:confirm="Cancel this appointment?" size="xs" variant="outline">Cancel</x-ui.button>
+                                @if (in_array($appointment->status, ['confirmed', 'checked_in', 'pending']))
+                                    <div class="flex gap-2">
+                                        @if ($front && $appointment->status !== 'checked_in')
+                                            <x-ui.button type="button" wire:click="setStatus({{ $appointment->id }}, 'checked_in')" size="xs">Check in</x-ui.button>
+                                            <x-ui.button type="button" wire:click="setStatus({{ $appointment->id }}, 'no_show')" size="xs" variant="outline">No show</x-ui.button>
+                                            <x-ui.button type="button" wire:click="setStatus({{ $appointment->id }}, 'cancelled')" wire:confirm="Cancel this appointment?" size="xs" variant="outline">Cancel</x-ui.button>
+                                        @endif
+                                        <x-ui.button type="button" wire:click="setStatus({{ $appointment->id }}, 'completed')" size="xs" variant="outline">Complete</x-ui.button>
+                                    </div>
+                                    @if (in_array(auth()->user()->role, ['admin', 'receptionist'], true) && $appointment->status !== 'checked_in')
+                                        <x-ui.button type="button" size="xs" variant="outline" wire:click="rewind({{ $appointment->id }})"
+                                                     wire:confirm="Cancel this appointment and move it back to booking requests?">Rewind</x-ui.button>
                                     @endif
-                                    <x-ui.button type="button" wire:click="setStatus({{ $appointment->id }}, 'completed')" size="xs" variant="outline">Complete</x-ui.button>
-                                </div>
-                                @if (in_array(auth()->user()->role, ['admin', 'receptionist'], true) && $appointment->status !== 'checked_in')
-                                    <x-ui.button type="button" size="xs" variant="outline" wire:click="rewind({{ $appointment->id }})"
-                                                 wire:confirm="Cancel this appointment and move it back to booking requests?">Rewind</x-ui.button>
+                                @elseif ($appointment->status === 'completed' && in_array(auth()->user()->role, ['admin', 'dentist'], true))
+                                    <x-ui.button type="button" size="xs" variant="outline" wire:click="undoComplete({{ $appointment->id }})"
+                                                 wire:confirm="Undo complete?">Undo complete</x-ui.button>
+                                @endif
+                                @if ($canEdit)
+                                    <x-ui.button type="button" size="xs" variant="outline"
+                                                 wire:click="$dispatch('edit-appointment', { id: {{ $appointment->id }} })">Edit</x-ui.button>
                                 @endif
                             </div>
                         @endif
@@ -261,4 +308,8 @@ new class extends Component {
             @endif
         </x-ui.table>
     </x-ui.card>
+
+    @if ($canEdit)
+        <livewire:post.appointment-modal />
+    @endif
 </div>

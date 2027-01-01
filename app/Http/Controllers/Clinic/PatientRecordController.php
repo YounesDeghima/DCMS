@@ -150,6 +150,6 @@ class PatientRecordController extends Controller
 
         return back()->with('status', $status === Password::RESET_LINK_SENT
             ? "Account created. A password link was sent to {$data['email']}."
-            : "Account created, but no email was sent. Temporary password: $password");
+            : 'Account created, but no email was sent. use "forget password" when mail works' );
     }
 }

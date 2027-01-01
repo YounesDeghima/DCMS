@@ -90,4 +90,12 @@ class Appointment extends Model
             'is_urgent' => false,
         ]);
     }
+    public function removeRecordedTreatment(): void
+    {
+        $this->treatments()
+            ->whereNull('invoice_id')        // never touch billed work
+            ->where('status', 'in_progress') // or finished work
+            ->whereDoesntHave('visits')      // keeps the ones added from the patient record
+            ->delete();
+    }
 }

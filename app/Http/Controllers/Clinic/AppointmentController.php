@@ -81,6 +81,9 @@ class AppointmentController extends Controller
                 throw ValidationException::withMessages(['starts_at' => 'The dentist has another appointment at that time.']);
             }
         }
+        if($data['status'] === 'completed') {
+            $appointment->recordTreatment();
+        }
 
         $appointment->update([
             'dentist_id' => $dentist->id, 'service_id' => $data['service_id'], 'status' => $data['status'],
